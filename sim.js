@@ -11,7 +11,7 @@ const sfx=(k,v,x,y,a)=>emit('sfx',k,v,x,y,a);
 const inPlane=()=>!!(player.inCar&&player.inCar.t.plane)||!!player.ride;   // (also true while riding as a passenger)
 
 /* ================= state ================= */
-const G=IH.G={state:'menu',paused:false,heat:0,lastSeen:0,viol:0,time:0,spawnCD:0,blockCD:20,deadT:0,deadKind:'',story:0,jobs:0,best:0,seenNow:false,shopNear:null,zoneIn:null,hint:''};
+const G=IH.G={state:'menu',paused:false,heat:0,lastSeen:0,viol:0,time:0,spawnCD:0,blockCD:20,deadT:0,deadKind:'',story:0,jobs:0,best:0,seenNow:false,shopNear:null,zoneIn:null,hint:'',sirens:[]};
 const cars=[],peds=[],bullets=[],grenades=[],parts=[],decals=[],skids=[],floaters=[];
 // other online players (filled by net.js every frame; never moved by the local simulation)
 const remote=IH.remote={cars:[],peds:[]};
@@ -93,17 +93,21 @@ function lightState(n,ang){
   if(!n.light)return'g';
   const g=Math.abs(Math.cos(ang-n.light.axis))>0.707?0:1;
   const ph=(G.time+n.light.off)%30;
-  if(g===0)return ph<12?'g':ph<15?'y':'r';
-  return ph>=15&&ph<27?'g':ph>=27?'y':'r';
+  // 1.5 s all-red between the phases: whoever went through on yellow clears the junction before the cross traffic starts
+  if(g===0)return ph<10.5?'g':ph<13.5?'y':'r';
+  return ph>=15&&ph<25.5?'g':ph>=25.5&&ph<28.5?'y':'r';
 }
 
 /* ================= lanes & queues ================= */
-function laneOff(e,lane){return e.oneway?((lane+0.5)*e.w/e.lanes-e.w/2):(lane+0.5)*(e.w/2)/e.lanes}
+function laneOff(e,lane){return e.oneway?((lane+0.5)*e.w/e.lanes-e.w/2):e.mw?0.9+(lane+0.5)*(e.w/2-1.4)/e.lanes:(lane+0.5)*(e.w/2)/e.lanes}   // Autobahn: keep clear of the concrete wall in the middle
 function lanePt(e,fwd,lane,s){const d=fwd?e.F:e.B;const p=W.pointAt(d.pts,d.cum,s);const o=laneOff(e,lane);return{x:p.x-p.ty*o,y:p.y+p.tx*o,tx:p.tx,ty:p.ty}}
+// right of way: Autobahn > big streets > side streets and slip roads
+const rankOf=e=>e.mw?3:e.ramp?1:(e.lanes>=2||e.w>=10)?2:1;
 function pushLane(c,e,fwd,lane,s0,s1){
-  for(let s=s0;s<s1;s+=3.2){const p=lanePt(e,fwd,lane,s);c.q.push({x:p.x,y:p.y})}
+  const r=rankOf(e);
+  for(let s=s0;s<s1;s+=3.2){const p=lanePt(e,fwd,lane,s);c.q.push({x:p.x,y:p.y,r})}
   const p=lanePt(e,fwd,lane,s1);const endNode=nodes[fwd?e.b:e.a];
-  const it={x:p.x,y:p.y,tx:p.tx,ty:p.ty};
+  const it={x:p.x,y:p.y,tx:p.tx,ty:p.ty,r};
   if(endNode.light)it.stop={n:endNode,ang:fwd?e.dirB:e.dirA};
   c.q.push(it);
   c.tail={e,fwd,lane,n:endNode.id};
@@ -120,12 +124,29 @@ function appendNext(c){
   if(!opts.length)return false;
   let e=null;
   if(c.route&&c.route.length>1){const nx=c.route[1];e=opts.find(o=>(o.a===n.id?o.b:o.a)===nx)||null;if(e)c.route.shift();else c.route=null}
+  const inAng=Math.atan2(tl.fwd?tl.e.pts[tl.e.pts.length-1][1]-tl.e.pts[tl.e.pts.length-2][1]:tl.e.pts[0][1]-tl.e.pts[1][1],tl.fwd?tl.e.pts[tl.e.pts.length-1][0]-tl.e.pts[tl.e.pts.length-2][0]:tl.e.pts[0][0]-tl.e.pts[1][0]);
+  const turnOf=o=>wrapA((o.a===n.id?o.dirA:o.dirB)-inAng);   // >0 right turn, <0 left turn
   if(!e){
-    const inAng=Math.atan2(tl.fwd?tl.e.pts[tl.e.pts.length-1][1]-tl.e.pts[tl.e.pts.length-2][1]:tl.e.pts[0][1]-tl.e.pts[1][1],tl.fwd?tl.e.pts[tl.e.pts.length-1][0]-tl.e.pts[tl.e.pts.length-2][0]:tl.e.pts[0][0]-tl.e.pts[1][0]);
-    let tot=0;const ws=opts.map(o=>{const out=o.a===n.id?o.dirA:o.dirB;const d=Math.abs(wrapA(out-inAng));const w=d<0.5?3:d<2.4?1:0.15;tot+=w;return w});
+    // Autobahn junctions: no U-turns and no turning left across the other carriageway; from the fast lane you don't take the exit
+    if(tl.e.mw||opts.some(o=>o.mw)){
+      let ok=opts.filter(o=>{const d=turnOf(o);return Math.abs(d)<2.0&&d>-0.12});
+      if(tl.e.mw&&tl.e.lanes>1&&tl.lane===0){const k=ok.filter(o=>!(o.ramp&&turnOf(o)>0.12));if(k.length)ok=k}
+      if(!ok.length)ok=opts.filter(o=>Math.abs(turnOf(o))<2.0);
+      if(ok.length)opts=ok;
+    }
+    let tot=0;const ws=opts.map(o=>{const d=Math.abs(turnOf(o));const w=d<0.5?3:d<2.4?1:0.15;tot+=w;return w});
     let r=Math.random()*tot;for(let i=0;i<opts.length;i++){r-=ws[i];if(r<=0){e=opts[i];break}}e=e||opts[0];
   }
-  const fwd=e.a===n.id;const lane=e.lanes>1?(c.cop?0:Math.floor(Math.random()*e.lanes)):0;
+  const fwd=e.a===n.id,turn=turnOf(e);
+  // lanes: keep yours when going straight on, join the Autobahn on the right, keep right on it (the fast lane is for overtakers), turn from the matching lane
+  let lane=0;
+  if(e.lanes>1){
+    if(c.cop)lane=0;
+    else if(e.lanes===tl.e.lanes&&Math.abs(turn)<0.5&&tl.lane<e.lanes)lane=tl.lane;
+    else if(e.mw)lane=tl.e.mw?Math.min(tl.lane,e.lanes-1):Math.random()<0.75?e.lanes-1:0;
+    else if(turn>0.5)lane=e.lanes-1;else if(turn<-0.5)lane=0;else lane=Math.floor(Math.random()*e.lanes);
+    if(e.mw&&!tl.e.mw&&tl.e.ramp)lane=e.lanes-1;
+  }
   const last=c.q[c.q.length-1];const s0=fwd?e.clearA:e.clearB;const sEnd=e.len-(fwd?e.clearB:e.clearA);
   const P2=lanePt(e,fwd,lane,Math.min(s0,sEnd-0.5));
   if(last){
@@ -134,17 +155,20 @@ function appendNext(c){
     let cx,cy,curve=true;
     if(Math.abs(crs)<0.15){if(dot>0)curve=false;else{cx=n.x+t0x*(n.r+7);cy=n.y+t0y*(n.r+7)}}
     else{const dx=P2.x-last.x,dy=P2.y-last.y;let a=(dx*t1y-dy*t1x)/crs;a=clamp(a,0,40);cx=last.x+t0x*a;cy=last.y+t0y*a}
-    if(curve){for(let k=1;k<6;k++){const t=k/6,u=1-t;c.q.push({x:u*u*last.x+2*u*t*cx+t*t*P2.x,y:u*u*last.y+2*u*t*cy+t*t*P2.y})}}
+    if(curve){const r=rankOf(tl.e);for(let k=1;k<6;k++){const t=k/6,u=1-t;c.q.push({x:u*u*last.x+2*u*t*cx+t*t*P2.x,y:u*u*last.y+2*u*t*cy+t*t*P2.y,r})}}
   }
   pushLane(c,e,fwd,lane,Math.min(s0,sEnd-0.5),sEnd);
   return true;
 }
-function queueAhead(c){let d=0;for(let i=c.qi;i<c.q.length-1;i++){d+=hypot(c.q[i+1].x-c.q[i].x,c.q[i+1].y-c.q[i].y);if(d>80)break}return d+(c.q[c.qi]?hypot(c.q[c.qi].x-c.x,c.q[c.qi].y-c.y):0)}
+function queueAhead(c,cap){let d=0;for(let i=c.qi;i<c.q.length-1;i++){d+=hypot(c.q[i+1].x-c.q[i].x,c.q[i+1].y-c.q[i].y);if(d>cap)break}return d+(c.q[c.qi]?hypot(c.q[c.qi].x-c.x,c.q[c.qi].y-c.y):0)}
 function followQueue(c){
   if(!c.q.length)return null;
-  if(queueAhead(c)<60){if(!appendNext(c)&&c.qi>=c.q.length-1)return null}
+  const v=Math.abs(c.vf||0),need=Math.min(150,Math.max(60,v*v/8+25));   // fast cars plan further ahead (they need the room to brake for the next bend)
+  for(let k=0;k<3&&queueAhead(c,need+20)<need;k++){if(!appendNext(c)){if(c.qi>=c.q.length-1)return null;break}}
   const fx=Math.cos(c.a),fy=Math.sin(c.a);
-  while(c.qi<c.q.length-1){const p=c.q[c.qi];const dx=p.x-c.x,dy=p.y-c.y,d=hypot(dx,dy);if(d<3.2||(dx*fx+dy*fy<0&&d<9))c.qi++;else break}
+  while(c.qi<c.q.length-1){const p=c.q[c.qi];const dx=p.x-c.x,dy=p.y-c.y,d=hypot(dx,dy);
+    if(p.stop&&dx*fx+dy*fy>0&&c.driver==='ai'){const ls=lightState(p.stop.n,p.stop.ang);if(ls==='r'||(ls==='y'&&Math.abs(c.vf||0)<6))break}   // waiting at the stop line: don't let the marker slip past (that was running red lights)
+    if(d<3.2||(dx*fx+dy*fy<0&&d<9))c.qi++;else break}
   if(c.qi>60){c.q.splice(0,c.qi-5);c.qi=5}
   const look=4.5+Math.abs(c.vf)*0.42;
   let acc=0,px=c.x,py=c.y,tx=c.q[c.qi].x,ty=c.q[c.qi].y;
@@ -153,7 +177,12 @@ function followQueue(c){
   let far=null,dist=0,stopD=null,stopIt=null;px=c.x;py=c.y;
   for(let i=c.qi;i<c.q.length&&dist<45;i++){const p=c.q[i];dist+=hypot(p.x-px,p.y-py);px=p.x;py=p.y;if(!far&&dist>=22)far=p;if(p.stop&&stopD===null){stopD=dist;stopIt=p}}
   let bend=0;if(far)bend=Math.abs(wrapA(Math.atan2(far.y-c.y,far.x-c.x)-c.a));
-  return{tx,ty,bend,stopD,stopIt};
+  // curve speed: how sharp the path gets ahead (radius from the turn between queue points) and whether there's room to slow down for it
+  let curveLim=1e9;{const D=Math.min(150,Math.max(40,v*v/9+20));let d=hypot(c.q[c.qi].x-c.x,c.q[c.qi].y-c.y),pa=null;
+    for(let i=c.qi;i<c.q.length-1&&d<D;i++){const p=c.q[i],q=c.q[i+1],L=hypot(q.x-p.x,q.y-p.y);if(L<0.05)continue;const a=Math.atan2(q.y-p.y,q.x-p.x);
+      if(pa!==null){const th=Math.abs(wrapA(a-pa.a));if(th>0.02){const R=(L+pa.L)/2/th,vc=Math.sqrt(6.5*R)+1.5;curveLim=Math.min(curveLim,Math.sqrt(vc*vc+2*5*Math.max(0,d-2)))}}
+      pa={a,L};d+=L}}
+  return{tx,ty,bend,stopD,stopIt,curveLim};
 }
 
 /* ================= A* ================= */
@@ -352,7 +381,7 @@ function spawnTraffic(cop,cx,cy,rmin,rmax){
     const e=ne.e;if(e.bridge&&Math.random()<0.5)continue;
     const fwd=e.oneway?true:Math.random()<0.5;let s=fwd?ne.s:e.len-ne.s;
     const sEnd=e.len-(fwd?e.clearB:e.clearA),sStart=fwd?e.clearA:e.clearB;if(s<sStart+2||s>sEnd-6)continue;
-    const lane=e.lanes>1?Math.floor(Math.random()*e.lanes):0;const p=lanePt(e,fwd,lane,s);
+    const lane=e.lanes>1?(e.mw?(Math.random()<0.75?e.lanes-1:0):Math.floor(Math.random()*e.lanes)):0;const p=lanePt(e,fwd,lane,s);
     if(hypot(p.x-player.x,p.y-player.y)<rmin*0.8&&G.state!=='menu')continue;
     if(carNear(p.x,p.y,9))continue;
     const type=cop?(stars()>=5&&Math.random()<0.35?'transporter':stars()>=3&&Math.random()<0.45?'polsuv':'polizei'):pick(TRAFFIC_MIX);
@@ -360,7 +389,7 @@ function spawnTraffic(cop,cx,cy,rmin,rmax){
     const c=makeCar(type,p.x,p.y,Math.atan2(p.ty,p.tx),{driver:'ai',cop});
     if(cop&&type==='transporter'){c.color='#22324f';c.label='SEK';c.maxHp=c.hp=220}
     startOnEdge(c,e,fwd,s,lane);
-    const sp=c.cruise*0.8;c.vx=Math.cos(c.a)*sp;c.vy=Math.sin(c.a)*sp;
+    const sp=e.mw?Math.min(c.t.max*0.85,c.cruise*2):c.cruise*0.8;c.vx=Math.cos(c.a)*sp;c.vy=Math.sin(c.a)*sp;
     cars.push(c);return c;
   }
   return null;
@@ -401,13 +430,21 @@ function civSteer(p,dt){
   p.h=h;
   if(!movePed(p,Math.cos(h)*p.spd*dt,Math.sin(h)*p.spd*dt,true))p.h=h+rand(1,3);
 }
+// a siren coming: off the road quickly, away from the kerb, wait and watch it pass
+function sirenStep(p,s,dt){
+  const roadAt=(x,y)=>{const t=at(x,y);return t===TY.ROAD||t===TY.BRIDGE};
+  if(roadAt(p.x,p.y)){let best=null;for(const a of[p.h??p.a,(p.h??p.a)+Math.PI]){for(let d=1;d<14;d+=1){if(!roadAt(p.x+Math.cos(a)*d,p.y+Math.sin(a)*d)){if(!best||d<best.d)best={a,d};break}}}
+    const a=best?best.a:Math.atan2(p.y-s.y,p.x-s.x);p.h=a;if(!movePed(p,Math.cos(a)*3.8*dt,Math.sin(a)*3.8*dt,false))p.h=a+rand(-1,1);return}
+  let ax=0,ay=0;for(let k=0;k<8;k++){const a=k*Math.PI/4;if(roadAt(p.x+Math.cos(a)*1.8,p.y+Math.sin(a)*1.8)){ax-=Math.cos(a);ay-=Math.sin(a)}}
+  const L=hypot(ax,ay);if(L>0.1){movePed(p,ax/L*2*dt,ay/L*2*dt,true)}else p.a=Math.atan2(s.y-p.y,s.x-p.x);
+}
 function updatePed(p,dt){
   p.t+=dt;
   if(p.state==='dead'){p.vx*=Math.exp(-5*dt);p.vy*=Math.exp(-5*dt);movePed(p,p.vx*dt,p.vy*dt,false);p.deadT+=dt;const far=hypot(p.x-player.x,p.y-player.y);if(p.deadT>75||(p.deadT>20&&far>55)||(p.deadT>8&&far>110))p.alive=false;return}
   if(isDown(p)){p.vx*=Math.exp(-5*dt);p.vy*=Math.exp(-5*dt);movePed(p,p.vx*dt,p.vy*dt,false);p.downT-=dt;if(p.downT<=0){p.state=p.kind==='cop'?'chase':'flee';p.fleeT=rand(4,7);p.fx=p.x-p.vx;p.fy=p.y-p.vy}return}
   if(p.kind==='civ'){
     if(p.state==='flee'){p.fleeT-=dt;if(p.fleeT<=0)p.state='walk';const dx=p.x-p.fx,dy=p.y-p.fy,d=hypot(dx,dy)||1;if(!movePed(p,dx/d*4.6*dt,dy/d*4.6*dt,false)){p.fx=p.x+rand(-5,5);p.fy=p.y+rand(-5,5)}}
-    else if(p.state==='walk')civSteer(p,dt);
+    else if(p.state==='walk'){const sv=G.sirens.length?sirenFor(p.x,p.y,null,38):null;if(sv)sirenStep(p,sv.s,dt);else civSteer(p,dt)}
     else if(p.state==='wave'){if(!p.patient)p.a=Math.atan2((player.y-p.y),(player.x-p.x))}
     else if(p.state==='idle'){p.idleT-=dt;if(p.idleT<=0){p.idleT=rand(2,7);p.a=p.face+rand(-0.7,0.7)}}
     else if(p.state==='reclaim'){const c=p.target;p.reT+=dt;
@@ -993,20 +1030,89 @@ function autoAim(x,y,a,range,z0,sv){
 let activeCars=[];
 function obstacleLimit(c,look,ignorePeds){
   const fx=Math.cos(c.a),fy=Math.sin(c.a);let lim=1e9;
-  for(const o of activeCars.concat(remote.cars)){if(o===c||o.sink)continue;const dx=o.x-c.x,dy=o.y-c.y;if(Math.abs(dx)>look||Math.abs(dy)>look)continue;const al=dx*fx+dy*fy;if(al<=0||al>look)continue;const lat=Math.abs(-dx*fy+dy*fx);if(lat>1.1+o.t.wid*0.5)continue;const gap=al-(c.t.len+o.t.len)/2;lim=Math.min(lim,Math.max(0,gap-1.5)*1.6)}
+  for(const o of activeCars.concat(remote.cars)){if(o===c||o.sink)continue;const dx=o.x-c.x,dy=o.y-c.y;if(Math.abs(dx)>look||Math.abs(dy)>look)continue;const al=dx*fx+dy*fy;if(al<=0||al>look)continue;const lat=Math.abs(-dx*fy+dy*fx);if(lat>1.1+o.t.wid*0.5)continue;const gap=al-(c.t.len+o.t.len)/2;const ov=Math.max(0,(o.vx||0)*fx+(o.vy||0)*fy);
+    lim=Math.min(lim,ov+Math.max(0,gap-1.5-0.75*ov)*1.6,Math.sqrt(ov*ov+18*Math.max(0,gap-1.5)))}
   if(!ignorePeds){const list=(onFoot()&&G.state==='play'?peds.concat([player]):peds).concat(remote.peds);for(const p of list){const dx=p.x-c.x,dy=p.y-c.y;if(Math.abs(dx)>look||Math.abs(dy)>look)continue;const al=dx*fx+dy*fy;if(al<=0||al>look*0.7)continue;if(Math.abs(-dx*fy+dy*fx)>1.6)continue;lim=Math.min(lim,Math.max(0,al-c.t.len/2-2)*1.6)}}
   return lim;
 }
 const steerTo=(c,tx,ty)=>clamp(wrapA(Math.atan2(ty-c.y,tx-c.x)-c.a)*2.4,-1,1);
+/* ---- right of way: every AI car publishes where it will be in the next seconds (c.pp); before a crossing or merge point
+   whoever gets there later waits (same time: bigger road first, then priority to the right); sirens always go first ---- */
+function predictPath(c,stopS){
+  const v=Math.max(Math.abs(c.vf||0),5),D=Math.min(60,14+Math.abs(c.vf||0)*2.2),fx=Math.cos(c.a),fy=Math.sin(c.a);
+  const pp=[{x:c.x,y:c.y,t:0,dx:fx,dy:fy,r:(c.q[c.qi]&&c.q[c.qi].r)||1,h:Math.abs(c.vf||0)<0.6}];let d=0,px=c.x,py=c.y,held=false;
+  for(let i=c.qi;i<c.q.length&&d<D;i++){const q=c.q[i];const L=hypot(q.x-px,q.y-py);if(L<0.3)continue;d+=L;if(stopS!==undefined&&d>stopS){held=true;break}
+    if(q.stop){const ls=lightState(q.stop.n,q.stop.ang);if(ls==='r'||(ls==='y'&&d>9)){held=true;break}}
+    pp.push({x:q.x,y:q.y,t:d/v,dx:(q.x-px)/L,dy:(q.y-py)/L,r:q.r||1});px=q.x;py=q.y}
+  if(held)pp[pp.length-1].h=true;   // it stops there: that spot stays taken
+  c.pp=pp;c.ppT=G.time;
+}
+function otherPath(o){
+  if(o.pp&&G.time-(o.ppT||-9)<0.3&&!o.remote)return o.pp;
+  const sp=hypot(o.vx||0,o.vy||0);if(sp<1.2)return null;
+  const dx=o.vx/sp,dy=o.vy/sp,r=W.mwMask[Math.floor(o.y)*W.MAP+Math.floor(o.x)]?3:2,out=[];
+  for(let t=0;t<=2.8;t+=0.2)out.push({x:o.x+o.vx*t,y:o.y+o.vy*t,t,dx,dy,r});
+  return out;
+}
+function findConflict(c){
+  const my=c.pp;if(!my||my.length<2)return null;const fx=Math.cos(c.a),fy=Math.sin(c.a);let best=null;
+  for(const o of activeCars.concat(remote.cars)){
+    if(o===c||o.sink||o.dead||o.parked||o.air||(o.t&&(o.t.plane||o.t.heli))||(o.z||0)>1.5||Math.abs(o.x-c.x)>75||Math.abs(o.y-c.y)>75)continue;
+    const op=otherPath(o);if(!op)continue;const pl=o===player.inCar||o.remote,siren=o.siren&&!c.siren;
+    for(let i=1;i<my.length;i++){if(best&&i>=best.i)break;const m=my[i];
+      for(let j=0;j<op.length;j++){const q=op[j];const ddx=q.x-m.x,ddy=q.y-m.y;if(ddx*ddx+ddy*ddy>9)continue;
+        const cs=m.dx*q.dx+m.dy*q.dy;if(cs>0.985||cs<-0.94)continue;   // same lane ahead/behind or oncoming in its own lane: not a crossing
+        const dtm=m.t-q.t;let yieldIt=false;
+        if(siren)yieldIt=dtm>-2.5;
+        else if(q.h&&dtm>-1.4)yieldIt=true;   // it stands (or will stand) there
+        else if(dtm>1.4)continue;   // it is long gone by then
+        else if(dtm<-1.4)continue;  // I'm through before it arrives
+        else if(dtm>0.35)yieldIt=true;
+        else if(dtm>-0.35){if(pl)yieldIt=true;else if(q.r!==m.r)yieldIt=q.r>m.r;else{const rgt=(o.x-c.x)*(-fy)+(o.y-c.y)*fx;yieldIt=rgt>0||(Math.abs(rgt)<0.5&&o.id<c.id)}}
+        if(yieldIt){let s=0;for(let k=1;k<=i;k++)s+=hypot(my[k].x-my[k-1].x,my[k].y-my[k-1].y);best={i,x:m.x,y:m.y,s,o};break}
+      }}
+  }
+  return best;
+}
+function sirenFor(x,y,self,range){
+  let best=null,bd=range;
+  for(const s of G.sirens){if(s===self)continue;const dx=x-s.x,dy=y-s.y;if(Math.abs(dx)>bd||Math.abs(dy)>bd)continue;const d=hypot(dx,dy);if(d>=bd)continue;
+    const sp=hypot(s.vx||0,s.vy||0);if(!(d<16||(sp>2&&(s.vx*dx+s.vy*dy)>0.2*sp*d)))continue;bd=d;best=s}
+  return best?{s:best,d:bd}:null;
+}
+// where the Autobahn runs off the map (nothing but a U-turn left there)
+function mwEnd(n){if(n.mwEnd===undefined){const E=n.edges.map(i=>edges[i]);n.mwEnd=E.filter(e=>e.mw).length===1&&E.every(e=>e.mw||(e.ramp&&e.oneway))}return n.mwEnd}
 function aiDrive(c,dt){
   if(!c.q.length||c.qi>=c.q.length){if(!snapToRoad(c)){driveCar(c,0,0,true,dt,true);return}}
   if(c.backT>0){c.backT-=dt;driveCar(c,-0.7,-c.revSteer,false,dt);return}
   const st=followQueue(c);if(!st){snapToRoad(c);driveCar(c,0,0,true,dt,true);return}
-  let target=c.cruise*(1-Math.min(0.68,st.bend*0.85));if(W.mwMask[Math.floor(c.y)*W.MAP+Math.floor(c.x)])target=Math.min(c.t.max*0.92,target*2.2);   // Autobahn: everyone drives fast
-  if(st.stopD!==null){const ls=lightState(st.stopIt.stop.n,st.stopIt.stop.ang);if(ls==='r'||(ls==='y'&&st.stopD>9))target=Math.min(target,Math.max(0,st.stopD-1.5)*0.9)}
-  const lim=obstacleLimit(c,28);if(!(c.wait>14&&lim<2))target=Math.min(target,lim);
-  const vf=c.vf||0;let thr=clamp((target-vf)/3.5,-1,1);if(target<0.4&&vf<0.6)thr=0;
-  const steer=steerTo(c,st.tx,st.ty);
+  const vf=c.vf||0,mw=W.mwMask[Math.floor(c.y)*W.MAP+Math.floor(c.x)];
+  let target=(mw?Math.min(c.t.max*0.92,c.cruise*2.2):c.cruise)*(1-Math.min(0.68,st.bend*0.85));   // Autobahn: everyone drives fast
+  target=Math.min(target,st.curveLim);
+  if(st.stopD!==null){const ls=lightState(st.stopIt.stop.n,st.stopIt.stop.ang);if(ls==='r'||(ls==='y'&&st.stopD>9))target=Math.min(target,Math.max(0,st.stopD-0.8-c.t.len/2)*0.9)}
+  // the end of the Autobahn at the edge of the map: the car drives on out of the map (gone once nobody is looking)
+  if(c.tail&&mwEnd(nodes[c.tail.n])){const n=nodes[c.tail.n];if(hypot(n.x-c.x,n.y-c.y)<40&&hypot(c.x-player.x,c.y-player.y)>75)c.gone=true}
+  // right of way at crossings and merges
+  c.yT=(c.yT||0)-dt;c.yIgn=Math.max(0,(c.yIgn||0)-dt);
+  if(c.yT<=0){c.yT=0.1+Math.random()*0.04;c.yld=c.yIgn>0?null:findConflict(c)}
+  let yS;if(c.yld){const y=c.yld;const d=hypot(y.x-c.x,y.y-c.y);yS=Math.min(d,y.s)-1.8-c.t.len*0.5;
+    if(yS>0)target=Math.min(target,yS*0.9);else if(yS>-2.5)target=0;else c.yld=null;   // too close to stop in front of it: stand still rather than drive into its side
+    if(c.yld&&Math.abs(vf)<0.8){c.yWait=(c.yWait||0)+dt;if(c.yWait>6){c.yWait=0;c.yIgn=2.5;c.yld=null}}}else c.yWait=0;
+  predictPath(c,c.yld&&yS>0?Math.min(hypot(c.yld.x-c.x,c.yld.y-c.y),c.yld.s)-2:undefined);
+  // a siren coming: make room (pull over to the right and slow down / stop; on the Autobahn: the emergency corridor)
+  const sv=sirenFor(c.x,c.y,c,55);const fx=Math.cos(c.a),fy=Math.sin(c.a),rx=-fy,ry=fx;let want=0;
+  if(sv){const s=sv.s,behind=(s.x-c.x)*fx+(s.y-c.y)*fy<0;
+    if(mw){want=c.tail&&c.tail.lane===0&&c.tail.e.lanes>1?-1.7:1.9;target=Math.min(target,behind?Math.max(8,target*0.6):target)}
+    else{want=2.3;target=Math.min(target,sv.d<30?0:4)}
+    // no pulling into a wall
+    for(let k=0;k<2&&want;k++){const px=c.x+fx*3+rx*(want*1.2+Math.sign(want)*0.9),py=c.y+fy*3+ry*(want*1.2+Math.sign(want)*0.9);if(solidCar(at(px,py)))want*=0.45;else break}
+    c.pullT=1.2}
+  else{c.pullT=Math.max(0,(c.pullT||0)-dt)}
+  if(c.pullT<=0||sv)c.pull=(c.pull||0)+clamp(want-(c.pull||0),-1.6*dt,1.6*dt);
+  const look=Math.min(75,Math.max(28,Math.abs(vf)*1.7+10));
+  const lim=obstacleLimit(c,look);if(!(c.wait>14&&lim<2))target=Math.min(target,lim);
+  let thr=clamp((target-vf)/3.5,-1,1);if(target<0.4&&vf<0.6)thr=0;
+  const steer=steerTo(c,st.tx+rx*(c.pull||0),st.ty+ry*(c.pull||0));
   driveCar(c,thr,steer,false,dt,true);
   if(target<2)c.wait+=dt;else c.wait=Math.max(0,c.wait-dt*2);
   if(target>3&&Math.abs(vf)<0.7)c.stuck+=dt;else c.stuck=Math.max(0,c.stuck-dt);
@@ -1014,7 +1120,7 @@ function aiDrive(c,dt){
   if(c.hornT>0){c.hornT-=dt;if(c.hornT<=0.05&&Math.random()<0.5)sfx('honk',0.4,c.x,c.y,c.id)}
   // impatient drivers: honk when stuck behind something (a green light, a parked player, a pedestrian), now and then for no reason
   c.honkCD=(c.honkCD===undefined?rand(4,20):c.honkCD)-dt;
-  if(c.honkCD<=0){const blockedLong=c.wait>2.6&&lim<9&&!(st.stopD!==null&&st.stopD<lim+2);if(blockedLong||Math.random()<dt/70){sfx('honk',blockedLong?0.5:0.3,c.x,c.y,c.id);c.honkCD=blockedLong?rand(3,7):rand(25,60)}else if(c.honkCD<-1)c.honkCD=0}
+  if(c.honkCD<=0){const blockedLong=c.wait>2.6&&lim<9&&!(st.stopD!==null&&st.stopD<lim+2)&&!sv&&!c.yld;if(blockedLong||Math.random()<dt/70){sfx('honk',blockedLong?0.5:0.3,c.x,c.y,c.id);c.honkCD=blockedLong?rand(3,7):rand(25,60)}else if(c.honkCD<-1)c.honkCD=0}
 }
 // chase speed by wanted level (share of the patrol car's top speed): low levels are easier to outrun
 const CHASE=[0.8,0.82,0.88,0.94,1,1];
@@ -1060,7 +1166,7 @@ function copDrive(c,dt){
     if(!known&&Math.abs(vf)<1){c.idleT=(c.idleT||0)+dt;if(c.idleT>4){c.idleT=0;const a=rand(0,Math.PI*2),r=rand(60,160);c.search={x:G.lkx+Math.cos(a)*r,y:G.lky+Math.sin(a)*r};gx=c.search.x;gy=c.search.y;c.replan=0}}else c.idleT=0;   // waiting at a dead end: move on to another search point
     if(c.mode!=='nav'||c.replan<=0||!c.q.length){snapToRoad(c,gx,gy);c.mode='nav';c.replan=known?2.5:4}
     const st=followQueue(c);if(!st){if(!known){const a=rand(0,Math.PI*2),r=rand(40,130);c.search={x:G.lkx+Math.cos(a)*r,y:G.lky+Math.sin(a)*r};c.replan=0}driveCar(c,0,0,true,dt);return}   // end of the road near the spot: pick the next search point instead of waiting there
-    steer=steerTo(c,st.tx,st.ty);target=c.t.max*(known?0.86:0.62)*(1-Math.min(0.6,st.bend*0.75));
+    predictPath(c);steer=steerTo(c,st.tx,st.ty);target=c.t.max*(known?0.86:0.62)*(1-Math.min(0.6,st.bend*0.75));
     target=Math.min(target,obstacleLimit(c,10,true)+7);
   }
   const thr=clamp((target-vf)/3,-1,1);driveCar(c,thr,steer,false,dt);
@@ -1659,6 +1765,7 @@ function respawn(){clearPolice();const h=propById(G.home)||propById('lehel');pla
 function update(dt){
   G.time+=dt;const f=focus();
   activeCars=cars.filter(c=>(Math.abs(c.x-f.x)<330&&Math.abs(c.y-f.y)<330)||(c.wreck&&c.air));
+  G.sirens=activeCars.filter(c=>c.siren&&!c.dead&&!c.sink).concat(remote.cars.filter(c=>c.siren));
   if(G.state==='play')updatePlayer(dt);else if(G.state==='dead'){G.deadT-=dt;if(G.deadT<=0)respawn()}
   for(const c of activeCars){
     if(c.sink){c.sink+=dt;c.vx*=0.92;c.vy*=0.92;c.x+=c.vx*dt;c.y+=c.vy*dt;continue}
@@ -1701,7 +1808,7 @@ function update(dt){
     if(c===player.inCar||c.mission||c.saved||c.depot)continue;
     const d=hypot(c.x-f.x,c.y-f.y);
     if((c.driver==='ai'||c.driver==='cop'||c.driver==='block'||c.driver==='tank')&&d>360)cars.splice(i,1);
-    else if(c.driver==='ai'&&c.wait>20&&d>90)cars.splice(i,1);
+    else if(c.driver==='ai'&&((c.wait>20&&d>90)||(c.gone&&d>60)))cars.splice(i,1);
     else if((c.dead||(!c.parked&&!c.driver))&&d>420)cars.splice(i,1);
   }
   let traffic=0;for(const c of activeCars)if(c.driver==='ai'&&!c.cop)traffic++;

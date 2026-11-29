@@ -1300,7 +1300,12 @@ function poseCar(c,alive){
   if(c.t.tank){poseTankVeh(c,alive);return}
   alive.add(c.id);const o=carObj(c);
   const sinkY=c.sink?-Math.min(1.8,c.sink*1.2):0;o.g.position.set(c.x,sinkY+(c.z||0)+W.hillAt(c.x,c.y)+(c.layer==='low'?0:W.bridgeH(c.x,c.y)),c.y);
-  const pitch=c.air?clamp(c.vz*0.035,-0.45,0.4):(c.pitch||0);o.g.rotation.set(c.sink?Math.min(0.5,c.sink*0.4):0,-c.a,pitch);
+  // on slopes (bridge ramps, the Monopteros hill) the car follows the ground: pitch from front/rear, roll from left/right
+  let sp=0,sr=0;{const lowL=c.layer==='low',gh=(x,y)=>W.hillAt(x,y)+(lowL?0:W.bridgeH(x,y));const base=gh(c.x,c.y);
+    if(base>0.01||W.hillAt(c.x+5,c.y)||W.bridgeH(c.x+6,c.y+6)||W.bridgeH(c.x-6,c.y-6)){const ca=Math.cos(c.a),sa=Math.sin(c.a),hl=c.t.len*0.4,hw=c.t.wid*0.45;
+      sp=Math.atan2(gh(c.x+ca*hl,c.y+sa*hl)-gh(c.x-ca*hl,c.y-sa*hl),2*hl);sr=-Math.atan2(gh(c.x-sa*hw,c.y+ca*hw)-gh(c.x+sa*hw,c.y-ca*hw),2*hw)}}
+  o.sp=(o.sp||0)+(sp-(o.sp||0))*0.25;o.sr=(o.sr||0)+(sr-(o.sr||0))*0.25;
+  const pitch=c.air?clamp(c.vz*0.035,-0.45,0.4):(c.pitch||0)+o.sp;o.g.rotation.order='YZX';o.g.rotation.set((c.sink?Math.min(0.5,c.sink*0.4):0)+o.sr,-c.a,pitch);
   o.body.rotation.x=c.t.bike?clamp((c.av||0)*Math.abs(c.vf||0)*0.05,-0.55,0.55):clamp(-(c.vl||0)*0.012,-0.08,0.08);
   if(o.rider){o.rider.visible=!!(c.driver||c.remote)&&!c.dead;if(o.rider.visible)o.rider.material.color.set(c.driver==='player'?S.player.shirt:c.remote?'#ff8a1c':['#c0392b','#2c3e70','#1d1f22','#5b6b4a'][c.id%4])}
   if(c.alarm>0){const on=Math.floor(S.G.time*4)%2===0;for(const l of o.lights)l.visible=on;if(on){glareMat.opacity=Math.max(glareMat.opacity,0.8)}}

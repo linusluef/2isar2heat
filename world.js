@@ -260,12 +260,12 @@ function buildGraph(){
 /* ---------- out of town (added last): Autobahn ring, Garching with the research campus ---------- */
 // A99: east of the city from north to south, then along the south edge to the west; the A92 branches off east to Garching / the air base
 // A99 starts at an interchange with the Erdinger Landstraße (east of Bogenhausen) and runs south, then west along the southern edge of the city
-road('A99',[[1272,600],[1272,1180],[1262,1240],[1222,1268],[1140,1272],[600,1272],[18,1272]],{w:17,lanes:2,walk:0,country:true,own:true,motorway:true,step:12});
+road('A99',[[1272,600],[1272,1150]].concat(Array.from({length:13},(_,k)=>{const a=k/12*Math.PI/2;return[1155+117*Math.cos(a),1155+117*Math.sin(a)]}).slice(1,12),[[1155,1272],[600,1272],[18,1272]]),{w:17,lanes:2,walk:0,country:true,own:true,motorway:true,step:12});
 road('A99 Nord',[[1272,40],[1272,600]],{w:17,lanes:2,walk:0,country:true,own:true,motorway:true,step:12,over:'Erdinger Landstraße'});   // the Erdinger Landstraße crosses on a bridge
 const RAMP={w:7,country:true,own:true,walk:0,ramp:true};
 road('A99 Anschluss West',smoothPts([[1272,600],[1266,575],[1250,548],[1228,517.43]],3),RAMP);road('A99 Anschluss Ost',smoothPts([[1272,600],[1278,575],[1294,548],[1316,517.8]],3),RAMP);
 // A92 joins the A99 with two curved branches (an "Autobahndreieck") and ends at the Fliegerhorststraße
-road('A92',[[1330,1062],[1400,1064],[1560,1064],[1749,1064]],{w:15,lanes:2,walk:0,country:true,own:true,motorway:true,step:12});
+road('A92',[[1330,1062],[1400,1064],[1560,1064],[1753,1064]],{w:15,lanes:2,walk:0,country:true,own:true,motorway:true,step:12});
 road('A92 Dreieck Nord',smoothPts([[1330,1062],[1305,1052],[1285,1035],[1272,1005]],3),{w:9,country:true,own:true,walk:0,ramp:true});road('A92 Dreieck Süd',smoothPts([[1330,1062],[1305,1072],[1285,1089],[1272,1120]],3),{w:9,country:true,own:true,walk:0,ramp:true});
 // exits like the real thing: the town road ends at a junction next to the Autobahn, slip roads leave and join at a shallow angle on both sides
 const EXITS=[['Bogenhausen',[1184,220],[1232,220],'v'],['Haidhausen',[1194,773],[1232,773],'v'],['Giesing',[985,1194],[985,1232],'h'],['Sendling',[345,1198],[345,1232],'h'],['Westend',[136,1198],[136,1232],'h']];
@@ -275,7 +275,8 @@ function smoothPts(P,step){const out=[];for(let i=0;i+1<P.length;i++){const p0=P
 // slip roads curve out of the town road and run alongside the Autobahn before they merge in at a shallow angle (one-way: off-ramp before, on-ramp after)
 for(const[n,c,p0,o]of EXITS){road('Ausfahrt '+n,[c,p0],{w:9,country:true,own:true,walk:0});
   const prof=[[-40,0],[-34.5,3],[-28,10],[-21,23],[-15.5,40],[-11.5,58],[-8.8,76],[-6.6,92],[-3.5,104],[0,114]];   // [offset from the Autobahn centre (town side), distance along]
-  for(const sd of[-1,1]){let pts=smoothPts(prof.map(([q,t])=>o==='v'?[1272+q,p0[1]+sd*t]:[p0[0]+sd*t,1272+q]),3);pts[0]=p0;
+  for(const sd of[-1,1]){const k=(n==='Sendling'&&sd<0)||(n==='Westend'&&sd>0)?0.78:1;   // Sendling and Westend are close: shorter slip roads there, so the on-ramp joins before the next off-ramp leaves
+    let pts=smoothPts(prof.map(([q,t])=>o==='v'?[1272+q,p0[1]+sd*t*k]:[p0[0]+sd*t*k,1272+q]),3);pts[0]=p0;
     const off=o==='v'?sd<0:sd>0;if(off)pts=pts.slice().reverse();   // right-hand traffic: you leave before the junction and join after it
     road('Ausfahrt '+n+(sd<0?' (1)':' (2)'),pts,{w:6.5,country:true,own:true,walk:0,ramp:true,oneway:true})}}
 // Garching: a small town east of the Fliegerhorststraße
@@ -307,7 +308,7 @@ for(const n of nodes){
   n.r=n.deg>=3?mw+2.5:0;
   n.round=n.edges.some(ei=>edges[ei].oneway);
   n.light=null;
-  if(n.deg>=3&&!n.round){const big=n.edges.some(ei=>edges[ei].lanes>=2),out=n.edges.some(ei=>roads[edges[ei].road].own);if(out){if(n.edges.some(ei=>roads[edges[ei].road].motorway)){}else if(n.deg>=4)n.light={axis:0,off:rngOut()*30}}else if(big||n.deg>=4){n.light={axis:0,off:R(0,30)}}}   // out of town: own random numbers; no traffic lights on the Autobahn
+  if(n.deg>=3&&!n.round){const big=n.edges.some(ei=>edges[ei].lanes>=2),out=n.edges.some(ei=>roads[edges[ei].road].own);if(out){if(n.edges.some(ei=>roads[edges[ei].road].motorway)){if(n.deg===3&&n.edges.filter(ei=>!edges[ei].mw&&!edges[ei].ramp).length===2)n.light={axis:0,off:7}}else if(n.deg>=4)n.light={axis:0,off:rngOut()*30}}else if(big||n.deg>=4){n.light={axis:0,off:R(0,30)}}}   // out of town: own random numbers; no traffic lights on the Autobahn
 }
 for(const n of nodes){if(n.light){const e=edges[n.edges[0]];const p=e.a===n.id?e.pts[1]:e.pts[e.pts.length-2];n.light.axis=Math.atan2(p[1]-n.y,p[0]-n.x)}}
 for(const e of edges){
@@ -720,6 +721,9 @@ const rail=(()=>{const Rr={x0:120,portal:122,buffer:309,cut:{x0:121,x1:170,y0:62
   // clear the block between the tunnel and the station (buildings, trees, bins)
   for(let i=buildings.length-1;i>=0;i--){const b=buildings[i];if(!hit(b.pts))continue;fillPoly(b.pts,(k)=>{if(grid[k]===TY.BUILD)grid[k]=TY.GRASS});buildings.splice(i,1)}
   for(let i=props.length-1;i>=0;i--){const q=props[i];if(q.x>=Rr.x0-1&&q.x<=Rr.hall[0]+1&&q.y>=Rr.y0-1&&q.y<=Rr.y1+1)props.splice(i,1)}
+  // nothing may stand inside the bridge embankments (street lamps of the Landstraße were half buried there)
+  for(const B of bridges)for(let i=props.length-1;i>=0;i--){const q=props[i];if(Math.abs(q.x-B.x)>90||Math.abs(q.y-B.y)>90)continue;let best=1e9,bs=0;for(let k=0;k+1<B.line.length;k++){const p=B.line[k],r=B.line[k+1],sx=r[0]-p[0],sy=r[1]-p[1],l2=sx*sx+sy*sy||1;const t=clamp(((q.x-p[0])*sx+(q.y-p[1])*sy)/l2,0,1);const d=hypot(q.x-p[0]-sx*t,q.y-p[1]-sy*t);if(d<best){best=d;bs=B.cum[k]+t*Math.sqrt(l2)}}
+    const h=bridgeProfile(B,bs),onSpan=Math.abs(bs-B.sc)<B.uw+3+B.ramp+2;if(onSpan&&best<B.ow+B.owalk+h*1.6+2)props.splice(i,1)}
   for(let i=props.length-1;i>=0;i--){const q=props[i];const ne=nearestEdge(q.x,q.y,16,e=>isOwn(e)&&roads[e.road].country);if(ne&&ne.d<ne.e.w/2+(q.k==='tree'?3.5:1.6))props.splice(i,1)}
   // the hall is open to the west now: the old west wing and hall floor become track bed; the front building (north) and the concourse (east) stay
   fillPoly(rect(Rr.x0,Rr.y0+2,Rr.hall[2],Rr.y1-2),(k)=>{grid[k]=TY.GRASS});
