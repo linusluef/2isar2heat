@@ -155,7 +155,7 @@ function appendNext(c){
     let cx,cy,curve=true;
     if(Math.abs(crs)<0.15){if(dot>0)curve=false;else{cx=n.x+t0x*(n.r+7);cy=n.y+t0y*(n.r+7)}}
     else{const dx=P2.x-last.x,dy=P2.y-last.y;let a=(dx*t1y-dy*t1x)/crs;a=clamp(a,0,40);cx=last.x+t0x*a;cy=last.y+t0y*a}
-    if(curve){const r=rankOf(tl.e);for(let k=1;k<6;k++){const t=k/6,u=1-t;c.q.push({x:u*u*last.x+2*u*t*cx+t*t*P2.x,y:u*u*last.y+2*u*t*cy+t*t*P2.y,r})}}
+    if(curve){const r=rankOf(tl.e),sig=(Math.abs(turn)>0.5||(e.ramp&&tl.e.mw))?Math.sign(turn):0;for(let k=1;k<6;k++){const t=k/6,u=1-t;c.q.push({x:u*u*last.x+2*u*t*cx+t*t*P2.x,y:u*u*last.y+2*u*t*cy+t*t*P2.y,r,turn:sig})}}
   }
   pushLane(c,e,fwd,lane,Math.min(s0,sEnd-0.5),sEnd);
   return true;
@@ -430,6 +430,34 @@ function civSteer(p,dt){
   p.h=h;
   if(!movePed(p,Math.cos(h)*p.spd*dt,Math.sin(h)*p.spd*dt,true))p.h=h+rand(1,3);
 }
+/* everyday life: now and then a pedestrian stops for a phone call, reads their phone while walking, looks around,
+   looks into a shop window, chats with someone passing, or sits down on a bench for a while. Some are joggers, some are old. */
+function civPersona(p){if(p.pi)return;p.pi=1;const i=p.id|0;if(p.kind!=='civ'||p.npc||p.patient)return;
+  if(i%17===3){p.jog=true;p.spd=rand(2.7,3.2)}else if(i%11===5){p.elder=true;p.spd*=0.7}}
+function endAct(p){if(p.act==='sit'&&p.seat){p.seat.taken=null;const a=p.a;p.x+=Math.cos(a)*1.25;p.y+=Math.sin(a)*1.25;p.lx=p.x;p.ly=p.y;p.h=a+rand(-1.2,1.2)}
+  if(p.partner&&p.partner.partner===p){const q=p.partner;q.partner=null;if(q.act==='talk')q.actT=Math.min(q.actT,rand(0.5,2))}
+  p.act=null;p.partner=null;p.seat=null;p.goal=null}
+function civLife(p,dt){   // true = standing/sitting this frame (no walking)
+  civPersona(p);if(p.npc||p.patient||p.jog)return false;
+  if(p.walkPhone>0){p.walkPhone-=dt;if(p.walkPhone<=0)p.walkPhone=0}
+  if(p.act){p.actT-=dt;
+    if(p.act==='goSit'){const s=p.seat;if(!s||s.broken){endAct(p);return false}const dx=s.sx-p.x,dy=s.sy-p.y,d=hypot(dx,dy);
+      if(d<1.5){p.x=s.sx;p.y=s.sy;p.lx=p.x;p.ly=p.y;p.a=s.fa;p.act='sit';p.actT=rand(12,35);return true}
+      if(p.actT<=0){endAct(p);return false}const a=Math.atan2(dy,dx);p.h=a;if(!movePed(p,Math.cos(a)*p.spd*dt,Math.sin(a)*p.spd*dt,true)){endAct(p);return false}return true}
+    if(p.act==='talk'){const q=p.partner;if(!q||q.act!=='talk'||isDown(q)||q.state!=='walk'){endAct(p);return false}p.a=Math.atan2(q.y-p.y,q.x-p.x)}
+    if(p.act==='sit'){p.a=p.seat?p.seat.fa:p.a}
+    if(p.actT<=0){endAct(p);return false}return true}
+  p.nextAct=(p.nextAct===undefined?rand(4,30):p.nextAct)-dt;if(p.nextAct>0)return false;p.nextAct=rand(14,42);
+  if(hypot(p.x-player.x,p.y-player.y)>140)return false;
+  const r=Math.random();
+  if(r<0.2){p.act='call';p.actT=rand(6,14);return true}
+  if(r<0.38){p.walkPhone=rand(8,16);return false}
+  if(r<0.48){p.act='look';p.actT=rand(3,7);return true}
+  if(r<0.6){for(let k=0;k<8;k++){const a=k*Math.PI/4;const t=at(p.x+Math.cos(a)*1.6,p.y+Math.sin(a)*1.6);if(t===TY.BUILD){p.act='window';p.actT=rand(4,9);p.a=a;return true}}return false}
+  if(r<0.78){for(const q of peds){if(q===p||q.kind!=='civ'||q.state!=='walk'||q.act||q.npc||q.patient||q.jog)continue;const d=hypot(q.x-p.x,q.y-p.y);if(d<4&&d>0.7){p.act=q.act='talk';p.actT=q.actT=rand(6,16);p.partner=q;q.partner=p;return true}}return false}
+  if(r<0.92){for(const b of W.propsNear(p.x,p.y,9)){if(b.k!=='bench'||b.broken)continue;if(b.taken&&b.taken.seat===b&&peds.includes(b.taken))continue;const fa=(b.a||0)+Math.PI/2;b.sx=b.x+Math.cos(fa)*0.05;b.sy=b.y+Math.sin(fa)*0.05;b.fa=fa;b.taken=p;p.seat=b;p.act='goSit';p.actT=12;return true}}
+  return false;
+}
 // a siren coming: off the road quickly, away from the kerb, wait and watch it pass
 function sirenStep(p,s,dt){
   const roadAt=(x,y)=>{const t=at(x,y);return t===TY.ROAD||t===TY.BRIDGE};
@@ -439,12 +467,12 @@ function sirenStep(p,s,dt){
   const L=hypot(ax,ay);if(L>0.1){movePed(p,ax/L*2*dt,ay/L*2*dt,true)}else p.a=Math.atan2(s.y-p.y,s.x-p.x);
 }
 function updatePed(p,dt){
-  p.t+=dt;
+  p.t+=dt;if(p.act&&p.state!=='walk')endAct(p);
   if(p.state==='dead'){p.vx*=Math.exp(-5*dt);p.vy*=Math.exp(-5*dt);movePed(p,p.vx*dt,p.vy*dt,false);p.deadT+=dt;const far=hypot(p.x-player.x,p.y-player.y);if(p.deadT>75||(p.deadT>20&&far>55)||(p.deadT>8&&far>110))p.alive=false;return}
   if(isDown(p)){p.vx*=Math.exp(-5*dt);p.vy*=Math.exp(-5*dt);movePed(p,p.vx*dt,p.vy*dt,false);p.downT-=dt;if(p.downT<=0){p.state=p.kind==='cop'?'chase':'flee';p.fleeT=rand(4,7);p.fx=p.x-p.vx;p.fy=p.y-p.vy}return}
   if(p.kind==='civ'){
     if(p.state==='flee'){p.fleeT-=dt;if(p.fleeT<=0)p.state='walk';const dx=p.x-p.fx,dy=p.y-p.fy,d=hypot(dx,dy)||1;if(!movePed(p,dx/d*4.6*dt,dy/d*4.6*dt,false)){p.fx=p.x+rand(-5,5);p.fy=p.y+rand(-5,5)}}
-    else if(p.state==='walk'){const sv=G.sirens.length?sirenFor(p.x,p.y,null,38):null;if(sv)sirenStep(p,sv.s,dt);else civSteer(p,dt)}
+    else if(p.state==='walk'){const sv=G.sirens.length?sirenFor(p.x,p.y,null,38):null;if(sv){if(p.act)endAct(p);sirenStep(p,sv.s,dt)}else if(!(p.kind==='civ'&&civLife(p,dt))){const sp0=p.spd;if(p.walkPhone)p.spd*=0.75;civSteer(p,dt);p.spd=sp0}}
     else if(p.state==='wave'){if(!p.patient)p.a=Math.atan2((player.y-p.y),(player.x-p.x))}
     else if(p.state==='idle'){p.idleT-=dt;if(p.idleT<=0){p.idleT=rand(2,7);p.a=p.face+rand(-0.7,0.7)}}
     else if(p.state==='reclaim'){const c=p.target;p.reT+=dt;
@@ -1087,6 +1115,7 @@ function aiDrive(c,dt){
   if(c.backT>0){c.backT-=dt;driveCar(c,-0.7,-c.revSteer,false,dt);return}
   const st=followQueue(c);if(!st){snapToRoad(c);driveCar(c,0,0,true,dt,true);return}
   const vf=c.vf||0,mw=W.mwMask[Math.floor(c.y)*W.MAP+Math.floor(c.x)];
+  {let b=0,d=0,px=c.x,py=c.y;for(let i=c.qi;i<c.q.length&&d<42;i++){const q=c.q[i];d+=hypot(q.x-px,q.y-py);px=q.x;py=q.y;if(q.turn){b=q.turn;break}}c.blink=b}   // indicator
   let target=(mw?Math.min(c.t.max*0.92,c.cruise*2.2):c.cruise)*(1-Math.min(0.68,st.bend*0.85));   // Autobahn: everyone drives fast
   target=Math.min(target,st.curveLim);
   if(st.stopD!==null){const ls=lightState(st.stopIt.stop.n,st.stopIt.stop.ang);if(ls==='r'||(ls==='y'&&st.stopD>9))target=Math.min(target,Math.max(0,st.stopD-0.8-c.t.len/2)*0.9)}

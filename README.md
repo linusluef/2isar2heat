@@ -401,6 +401,48 @@ These work in the global lobby with other players, and alone (offline or nobody 
 
 ## Graphics and performance
 
+- **New graphics engine (three.js r159, previously r128):**
+  - **Colour and light:** the picture is now colour-managed (textures in sRGB, light calculated physically in linear space) and goes through filmic tone mapping (ACES) with a light colour grade: a little more saturation and warmth, for a sunny, slightly hazy look in the spirit of GTA San Andreas. Sunlight is warm, shade is lit bluish from the sky with a warm bounce from the ground, and every surface is now lit per pixel instead of per corner.
+  - **Sky:** drifting clouds that glow orange in the evening, turn grey and thick in the rain and fade to dark at night.
+  - **Times of day:** warm, hazy evening light; at night fewer windows are lit, in warm colours, and floodlit landmarks no longer glare.
+  - **Rain:** streets, pavements and squares look wet. They get darker, show puddles and mirror the sky at a glancing angle, while lawns only get a little darker and greyer.
+- **Facades with real depth:**
+  - Window reveals, frames, sills, lintels, cornices, bricks and the mullions of the windows have normal maps, so they catch the sun and cast fine shading.
+  - Window frames and stone surrounds stay white or stone-coloured instead of being tinted with the wall colour. That is the typical Munich look: coloured plaster with white windows.
+  - Window panes reflect the sky more at a glancing angle (Fresnel), and they vary from window to window, so not every pane looks the same.
+  - Walls get darker towards the ground, as light between houses does.
+- **Shop fronts:** 8 kinds of shops (Bäckerei, Café, Apotheke, Mode, Metzgerei, Kiosk, Friseur and garages) with a name board, awnings, a view inside (bread on the counter, shelves, mannequins, magazines) and reflections on the glass. At night the windows are lit warm.
+- **Landmarks:**
+  - The Frauenkirche now has brick walls with buttresses and tall pointed gothic windows, brick towers and a tiled roof.
+  - The Rathaus tower is clad in stone with pointed windows, and its roof is tiled.
+- **Roofs, ground and trees:**
+  - Roof tiles are modelled with relief.
+  - Lawns, parks and fields have large patches of lighter and darker grass, with shade and worn grass under the trees, and the Monopteros hill is grassed like the park around it.
+  - Tree crowns are shaded softly and round, darker towards the bottom.
+- **New car models:**
+  - Cars, taxis, police cars, sports cars, the supercar, SUVs, vans and the ambulance have new bodies: a proper side silhouette with a bonnet, a sloping windscreen, a roofline and a boot, hatchback or fastback.
+  - The bodies have rounded edges, real wheel arches, a cabin that narrows towards the roof, corners rounded seen from above, and smooth shading.
+  - Windows sit flush with the body and reflect the sky.
+  - Details: headlights in their housings, red rear lights, a grille, number plates with the blue EU band, mirrors, door seams and handles, pillars, an exhaust, and roof rails on the SUVs.
+  - Police cars get the blue-and-white side stripe. The workshop upgrades (spoilers, body kit, racing stripes, rims, tinted glass) fit the new shapes.
+- **Real wheels:** every car's wheels are separate now. Tyres have rounded shoulders, and the rims have five spokes in chrome, black or gold. The wheels turn with the speed (backwards when reversing), and the front wheels steer into the bends. All wheels in view are drawn in only two batches, so the iPad has hardly any extra work.
+- **New people:**
+  - **Bodies:** people have smooth bodies with a waist, chest and shoulders, tapered arms and legs, knees, hands with thumbs, and real shoes with soles.
+  - **Faces:** eyes, eyebrows, a mouth, a jaw and ears.
+  - **Clothes:** everyone wears their own outfit: coats down to mid-thigh, jackets with a collar and zip, hoodies with a hood, T-shirts with bare forearms, dresses, Lederhosen with braces and knee socks, and Dirndls with an apron. Some wear tights or shorts.
+  - **Hair and accessories:** short hair, a side parting, long hair, a ponytail, a bun, curls or a bald head; beards and glasses; beanies, caps and Trachten hats; scarves, backpacks and handbags.
+  - **Same look every time:** everything is chosen from the person's id, so someone always looks the same.
+- **People live their lives:**
+  - **Everyday activities:** now and then someone stops for a phone call (phone at the ear), reads their phone while walking a bit slower, stops to look around, looks into a shop window with their hands behind their back, or chats with someone passing by (facing each other, taking turns talking with their hands, nodding while listening). Some sit down on a park bench for a while, some of them with their phone.
+  - **Standing still:** people breathe and shift their weight from one leg to the other. Some put their hands in their pockets, others cross their arms.
+  - **Kinds of people:** there are joggers in T-shirts and shorts who run instead of walk, and older people who walk slowly, a little bent, with shorter steps. People fleeing run with wider arm movements and lean forward.
+  - **Heads that look around:** people look at the person they talk to, at a passing siren, at you when you come close (on foot or by car), back at the danger they flee from, or now and then simply around them. Their body turns smoothly instead of snapping to a new direction.
+- **Traffic that feels real:**
+  - **Turn signals:** AI drivers indicate in good time before they turn or take an Autobahn exit.
+  - **Suspension:** every car body dives forward when braking, squats when accelerating and leans out of bends, softly sprung. Waiting cars shake gently with the idling engine.
+  - **Exhaust and spray:** slow and waiting cars breathe a little exhaust vapour in the cold. In the rain, fast cars throw up spray from their wheels.
+- **Cloud shadows:** on sunny days soft cloud shadows drift slowly across the city: over streets, lawns, roofs and walls ("Hoch" and "Mittel").
+- **Quality settings:** "Hoch" uses the sharpest facades (512 px) and all relief maps, "Mittel" uses smaller facades but keeps the relief, and "Niedrig" switches the relief and the shadows off for older iPads. The resolution still adapts automatically if the frame rate drops.
 - **Smooth while flying:** the ground textures of the city are reused from a fixed pool instead of being created anew as you fly, so memory stays flat and the iPad no longer runs out of it. At height the game draws the whole city from one detailed overview map, so nothing loads in patches and no buildings look see-through.
 - **Far view:** fog and view distance grow with altitude. The picture quality stays the same.
 - **Walking and running:** people walk with bending knees and elbows, planted feet and a natural arm swing, and their steps match their speed. When running they lean into it from the hips, and their legs swing out in front of the body, not behind it.
@@ -447,7 +489,7 @@ Settings are on the start screen and in the pause menu:
 | `index.html` | Page, HUD, menus, touch controls |
 | `world.js` | City generator: roads, Isar, buildings, landmarks, shops |
 | `sim.js` | Game logic: driving physics, traffic, police, weapons, missions, saving |
-| `render.js` | 3D graphics: facades, lit windows, day and night, rain, water, cars |
+| `render.js` | 3D graphics: car and people models, instanced wheels, lighting and tone mapping, facades with relief maps, shop fronts, lit windows, sky and clouds, day and night, rain and wet streets, water, cars |
 | `net.js` | Online lobby (MQTT over WebSocket) |
 | `radio.js` | Car radio with three generated music stations |
 | `activities.js` | Races, bank heist and casino (blackjack, Texas Hold'em), online and offline |
@@ -456,7 +498,7 @@ Settings are on the start screen and in the pause menu:
 | `main.js` | Input (touch, controller, keyboard), sound, HUD, lobby UI |
 | `install.js` | Install screen: on phones and tablets the game only runs from the home screen |
 | `sw.js`, `manifest.webmanifest`, `icon-*.png`, `apple-touch-icon.png` | Home-screen app and offline cache |
-| `three.min.js` | three.js r128 (MIT licence) |
+| `three.min.js` | three.js r159 (MIT licence) |
 | `*.ttf`, `OFL-*.txt` | Fonts Bungee and Barlow Condensed (SIL Open Font License) |
 
 Without an account, your save game and settings stay in the browser on your device.
