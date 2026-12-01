@@ -214,7 +214,7 @@ function snapToRoad(c,tx,ty){
 /* ================= physics ================= */
 function carHitsWall(c,x,y,a){const ca=Math.cos(a),sa=Math.sin(a);for(const[u,v]of c.pts){if(solidCar(at(x+ca*u-sa*v,y+sa*u+ca*v)))return true}return false}
 function driveCar(c,thr,steer,hb,dt,noRev){
-  const t=c.t;const surf=at(c.x,c.y);const off=surf===TY.GRASS||surf===TY.PARK||surf===TY.BANK;
+  c.gas=thr;const t=c.t;const surf=at(c.x,c.y);const off=surf===TY.GRASS||surf===TY.PARK||surf===TY.BANK;
   const eng=c.up.eng?1.15:1,acc=t.acc*(c.up.eng?1.25:1);
   let max=t.max*eng*(off?(t.offroad||0.55):surf===TY.FIELD?0.8:1)*(c.hp<c.maxHp*0.3?0.78:1);
   let fx=Math.cos(c.a),fy=Math.sin(c.a);let vf=c.vx*fx+c.vy*fy;const sp=Math.abs(vf);
@@ -696,13 +696,21 @@ function collideRemote(active){
     }
   }
 }
+// rotated-rectangle overlap of two cars: depth, push direction (from a to b) and the contact point
+function carBox(c){const ca=Math.cos(c.a),sa=Math.sin(c.a),hl=c.t.len/2,hw=c.t.wid/2;return{c,ca,sa,hl,hw,v:[[hl,hw],[hl,-hw],[-hl,-hw],[-hl,hw]].map(([u,w])=>[c.x+ca*u-sa*w,c.y+sa*u+ca*w])}}
+function obbHit(A,B){let best=null;
+  for(const[ax,ay]of[[A.ca,A.sa],[-A.sa,A.ca],[B.ca,B.sa],[-B.sa,B.ca]]){let a0=1e9,a1=-1e9,b0=1e9,b1=-1e9;for(const q of A.v){const d=q[0]*ax+q[1]*ay;a0=Math.min(a0,d);a1=Math.max(a1,d)}for(const q of B.v){const d=q[0]*ax+q[1]*ay;b0=Math.min(b0,d);b1=Math.max(b1,d)}
+    const ov=Math.min(a1-b0,b1-a0);if(ov<=0)return null;if(!best||ov<best.ov){const sgn=((B.c.x-A.c.x)*ax+(B.c.y-A.c.y)*ay)<0?-1:1;best={ov,nx:ax*sgn,ny:ay*sgn}}}
+  // contact: the corners of one box that lie inside the other
+  const inside=(P,Bx)=>{const dx=P[0]-Bx.c.x,dy=P[1]-Bx.c.y,u=dx*Bx.ca+dy*Bx.sa,w=-dx*Bx.sa+dy*Bx.ca;return Math.abs(u)<=Bx.hl+0.02&&Math.abs(w)<=Bx.hw+0.02};
+  let sx=0,sy=0,n=0;for(const q of A.v)if(inside(q,B)){sx+=q[0];sy+=q[1];n++}for(const q of B.v)if(inside(q,A)){sx+=q[0];sy+=q[1];n++}
+  best.px=n?sx/n:(A.c.x+B.c.x)/2;best.py=n?sy/n:(A.c.y+B.c.y)/2;return best}
 function collideCars(active){
-  const circ=active.map(carCircles);
+  const boxes=active.map(carBox);
   for(let i=0;i<active.length;i++){const a=active[i];if(a.sink||a.air)continue;
     for(let j=i+1;j<active.length;j++){const b=active[j];if(b.sink||b.air)continue;if(Math.abs(a.x-b.x)>7||Math.abs(a.y-b.y)>7)continue;if(a.br&&b.br&&a.layer!==b.layer)continue;   // one on the bridge, one below
-      const ra=a.t.wid/2+0.08,rb=b.t.wid/2+0.08;let best=null;
-      for(const p of circ[i])for(const q of circ[j]){const dx=q[0]-p[0],dy=q[1]-p[1],d=hypot(dx,dy),ov=ra+rb-d;if(ov>0&&(!best||ov>best.ov))best={ov,nx:dx/(d||1),ny:dy/(d||1),px:(p[0]+q[0])/2,py:(p[1]+q[1])/2}}
-      if(!best)continue;
+      if(a.t.bike&&b.t.bike&&hypot(a.x-b.x,a.y-b.y)>1.6)continue;
+      const best=obbHit(boxes[i],boxes[j]);if(!best)continue;
       const ma=a.dead?2.5:a.t.mass,mb=b.dead?2.5:b.t.mass,tm=ma+mb,pa=best.ov*mb/tm,pb=best.ov*ma/tm;
       if(!carHitsWall(a,a.x-best.nx*pa,a.y-best.ny*pa,a.a)){a.x-=best.nx*pa;a.y-=best.ny*pa}
       if(!carHitsWall(b,b.x+best.nx*pb,b.y+best.ny*pb,b.a)){b.x+=best.nx*pb;b.y+=best.ny*pb}
@@ -728,15 +736,15 @@ function collideCars(active){
 }
 function collideCarProps(c){
   const sp=hypot(c.vx,c.vy);
-  for(const p of W.propsNear(c.x,c.y,4)){
+  for(const p of W.propsNear(c.x,c.y,Math.max(4,c.t.len/2+1.2))){
     if(p.broken)continue;
-    for(const q of carCircles(c)){
-      const dx=p.x-q[0],dy=p.y-q[1],d=hypot(dx,dy),r=p.r+c.t.wid/2;
-      if(d<r){
-        if(p.k!=='tree'&&sp>3){breakProp(p,c.driver==='player',c.vx,c.vy);c.vx*=0.88;c.vy*=0.88;damageCar(c,p.k==='lamp'?4:1.5,false,p.x,p.y);sfx('crash',0.4,p.x,p.y);break}
-        const nx=dx/(d||1),ny=dy/(d||1),push=r-d;if(!carHitsWall(c,c.x-nx*push,c.y-ny*push,c.a)){c.x-=nx*push;c.y-=ny*push}
+    {const ca=Math.cos(c.a),sa=Math.sin(c.a),ex=p.x-c.x,ey=p.y-c.y,u=clamp(ex*ca+ey*sa,-c.t.len/2,c.t.len/2),w=clamp(-ex*sa+ey*ca,-c.t.wid/2,c.t.wid/2);
+      const q=[c.x+ca*u-sa*w,c.y+sa*u+ca*w];let dx=p.x-q[0],dy=p.y-q[1],d=hypot(dx,dy);const r=p.r;
+      if(d<1e-3){dx=ex;dy=ey;d=hypot(dx,dy)||1}   // centre inside the car: push straight out
+      if(d<r||(Math.abs(ex*ca+ey*sa)<c.t.len/2&&Math.abs(-ex*sa+ey*ca)<c.t.wid/2)){const pen=(Math.abs(ex*ca+ey*sa)<c.t.len/2&&Math.abs(-ex*sa+ey*ca)<c.t.wid/2)?r+0.05:r-d;
+        if(p.k!=='tree'&&sp>3){breakProp(p,c.driver==='player',c.vx,c.vy);c.vx*=0.88;c.vy*=0.88;damageCar(c,p.k==='lamp'?4:1.5,false,p.x,p.y);sfx('crash',0.4,p.x,p.y);continue}
+        const nx=dx/(d||1),ny=dy/(d||1),push=pen;if(!carHitsWall(c,c.x-nx*push,c.y-ny*push,c.a)){c.x-=nx*push;c.y-=ny*push}
         const vn=c.vx*nx+c.vy*ny;if(vn>0){c.vx-=vn*nx*1.3;c.vy-=vn*ny*1.3;if(vn>8){damageCar(c,(vn-8)*1.2,false,p.x,p.y);sfx('crash',0.5,p.x,p.y);if(c===player.inCar)emit('shake',vn/30)}}
-        break;
       }
     }
   }
@@ -748,6 +756,18 @@ function collideRemotePeds(){
     const dx=player.x-c.x,dy=player.y-c.y,ca=Math.cos(c.a),sa=Math.sin(c.a);const v=-dx*sa+dy*ca;movePed(player,-sa*Math.sign(v||1)*0.3,ca*Math.sign(v||1)*0.3,false)}
   for(const p of peds){if(isDown(p))continue;for(const c of remote.cars){if((c.z||0)>2)continue;if(Math.abs(c.x-p.x)>4||Math.abs(c.y-p.y)>4)continue;if(pointInCar(c,p.x,p.y,0.35)&&hypot(c.vx,c.vy)>6){knock(p,c.vx*0.9,c.vy*0.9,null,(hypot(c.vx,c.vy)-4)*9);sfx('punch',0.7,p.x,p.y);break}}}
 }
+function separatePeds(){
+  const list=[];const f=player;for(const p of peds){if(isDown(p)||p.state==='sit'||p.act==='sit'||p.inCar||Math.abs(p.x-f.x)>90||Math.abs(p.y-f.y)>90)continue;list.push(p)}
+  if(onFoot()&&G.state==='play'&&!player.dead)list.push(player);
+  const grid=new Map(),C=1.5,key=(x,y)=>Math.floor(x/C)*73856093^Math.floor(y/C)*19349663;
+  for(const p of list){const k=key(p.x,p.y);let a=grid.get(k);if(!a)grid.set(k,a=[]);a.push(p)}
+  for(const p of list){const cx=Math.floor(p.x/C),cy=Math.floor(p.y/C);
+    for(let ix=cx-1;ix<=cx+1;ix++)for(let iy=cy-1;iy<=cy+1;iy++){const a=grid.get(ix*73856093^iy*19349663);if(!a)continue;
+      for(const q of a){if(q===p||(q.id|0)<(p.id|0)&&q!==player&&p!==player)continue;if(q===player&&p===player)continue;
+        const want=(p.partner===q||q.partner===p)?1.0:0.62;const dx=q.x-p.x,dy=q.y-p.y,d=hypot(dx,dy);if(d>=want||d<1e-4)continue;
+        const push=(want-d)*0.5,nx=dx/d,ny=dy/d;const wp=p===player?0.15:q===player?0.85:0.5;   // the player barges, people make way
+        movePed(p,-nx*push*2*wp,-ny*push*2*wp,p.kind==='civ'&&p.state==='walk');movePed(q,nx*push*2*(1-wp),ny*push*2*(1-wp),q.kind==='civ'&&q.state==='walk')}}}
+}
 function collidePedsCars(active){
   const list=(onFoot()&&G.state==='play')?peds.concat([player]):peds;
   for(const p of list){
@@ -756,8 +776,9 @@ function collidePedsCars(active){
       const sp=hypot(c.vx,c.vy);
       if(p===player){if(sp>8&&player.stun<=0){hurtPlayer((sp-8)*2.2,'car');player.stun=0.8;player.vx=c.vx*0.8;player.vy=c.vy*0.8;sfx('punch',1,p.x,p.y)}}
       else if(sp>6&&!isDown(p)){knock(p,c.vx*0.9,c.vy*0.9,c.driver==='player'?'car':null,(sp-4)*9*(c.t.mass||1));sfx('punch',0.7,p.x,p.y);continue}
-      const dx=p.x-c.x,dy=p.y-c.y,ca=Math.cos(c.a),sa=Math.sin(c.a);const v=-dx*sa+dy*ca;const nx=-sa*Math.sign(v||1),ny=ca*Math.sign(v||1);
-      movePed(p,nx*0.3,ny*0.3,false);
+      const dx=p.x-c.x,dy=p.y-c.y,ca=Math.cos(c.a),sa=Math.sin(c.a);const u=dx*ca+dy*sa,v=-dx*sa+dy*ca,pu=c.t.len/2+0.35-Math.abs(u),pv=c.t.wid/2+0.35-Math.abs(v);
+      const alongU=pu<pv,amt=Math.min(0.45,(alongU?pu:pv)+0.02),nx=alongU?ca*Math.sign(u||1):-sa*Math.sign(v||1),ny=alongU?sa*Math.sign(u||1):ca*Math.sign(v||1);
+      if(!movePed(p,nx*amt,ny*amt,false))movePed(p,-sa*Math.sign(v||1)*amt,ca*Math.sign(v||1)*amt,false);
     }
   }
 }
@@ -1850,7 +1871,7 @@ function update(dt){
   const busy=hypot(f.x-520,f.y-640)<230;
   if(civs<(busy?62:42)&&Math.random()<0.5){const s=walkPointNear(f.x,f.y,busy?30:55,150);if(s)peds.push(makePed(s.x,s.y,'civ'))}
   crowdTick(f);fireTick(dt);heliTick(dt);planeTick(dt);trainTick(dt);hangarTick(dt);baseTick(dt);militaryTick(dt);jetTick(dt);shellTick(dt);
-  collidePedsCars(activeCars);collideRemotePeds();
+  collidePedsCars(activeCars);collideRemotePeds();separatePeds();
   updateBullets(dt,activeCars);
   for(const p of W.props){if(p.spray>0){p.spray-=dt;if(Math.abs(p.x-f.x)<80&&Math.abs(p.y-f.y)<80)for(let i=0;i<2;i++)water(p.x,p.y,0.5,true)}}
   for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;if(p.life<=0){parts.splice(i,1);continue}p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;if(p.grav){p.vz-=14*dt;if(p.z<0.05){p.z=0.05;p.vz*=-0.3;p.vx*=0.6;p.vy*=0.6}}if(p.k==='deb'||p.k==='spark'){p.vx*=Math.exp(-3*dt);p.vy*=Math.exp(-3*dt)}if(p.grow)p.size=Math.max(0.05,p.size+p.grow*dt)}

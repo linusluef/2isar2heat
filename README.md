@@ -442,6 +442,52 @@ These work in the global lobby with other players, and alone (offline or nobody 
   - **Suspension:** every car body dives forward when braking, squats when accelerating and leans out of bends, softly sprung. Waiting cars shake gently with the idling engine.
   - **Exhaust and spray:** slow and waiting cars breathe a little exhaust vapour in the cold. In the rain, fast cars throw up spray from their wheels.
 - **Cloud shadows:** on sunny days soft cloud shadows drift slowly across the city: over streets, lawns, roofs and walls ("Hoch" and "Mittel").
+- **Cars built properly, nothing sticks out:**
+  - Every part is now placed on the body's actual surface. Headlights, rear lights, number plates, the grille and the bumpers follow the slope of the nose and tail, fit the flat part of the face and no longer poke out at the corners. Bumpers fit the narrower ends of the car.
+  - Side stripes, sills and police and ambulance markings hug the body and stop at the wheel arches instead of floating over the wheels. Door seams stop above the arches.
+  - Mirrors sit on a short arm at the base of the windscreen. The inner wheel arches no longer show through the bonnet of the sports cars.
+  - Spoilers sit on the boot lid, or at the end of the roof on a hatchback.
+  - All lamps move with the car: brake and reverse lights, indicators, the night glow, the blue lights, the taxi sign and the bomb are mounted on the sprung body. They dip, squat and lean together with it and sit exactly on the lamps of every car type, including buses and lorries.
+  - The tyres of the Supersportwagen and Sportwagen now sit inside the narrow, tapered body instead of poking out of the sides.
+- **Heavy vehicles at the same quality:**
+  - **Bus:** a rounded body with a large windscreen, a band of side windows with black pillars, three glass doors on the right, the MVG white band, a destination display, a roof air-conditioning unit, a rear engine grille and mirrors on long arms.
+  - **Lorries (army truck, beer lorry, fire engine):** a rounded cab on a real chassis frame, with a fuel tank, side guards, mudguards and mud flaps. The army truck has a tarpaulin on hoops, the beer lorry Bavarian blue-and-white diamonds, and the fire engine roller shutters, a white band and a roof ladder. Rear doors have hinges and locking bars.
+- **Aircraft, helicopters and the tank rebuilt:**
+  - **Airliners, turboprop, private jet:** smooth fuselages with a real nose and an upswept tail, a row of cabin windows, outlined doors, a wrap-around cockpit windscreen, cheat lines in the airline colours and a belly in a second colour. The Jumbo has its hump with an upper-deck window row.
+  - Wings have a real airfoil, dihedral, a kink and winglets on the jets, plus flap-track fairings. Engines have an intake lip, fan and spinner and hang on shaped pylons. The turboprop's engines sit under its high wing, and its landing gear retracts into side sponsons.
+  - Landing gear has struts, braces, bogies with four wheels on the big jets, wheels with hubs and gear doors.
+  - Navigation lights: red on the left wingtip, green on the right, white on the tail, flashing red beacons on the top and belly, and white strobes on the wingtips.
+  - **Cessna:** a boxy cabin with a windscreen and side windows, a high wing on struts, fixed gear with wheel fairings and a spinner.
+  - **Fighter jet:** a smooth fuselage with side air intakes, a bubble canopy, a thin delta wing, canted twin fins, a nozzle, and missiles under the wings and on the wingtips.
+  - **Helicopters:** a smooth cabin that runs into the tail boom, with a curved windscreen, chin and door windows, an engine cowling with exhausts, a tail fin and stabiliser, curved skids and tapered rotor blades. The police helicopter says POLIZEI on the tail boom and has a searchlight. Your armed helicopter has stub wings with rocket and gun pods and a chin gun.
+  - **Tank:** a hull with sloped front armour, tracks with treads on seven road wheels, a drive sprocket and idler, segmented side skirts, headlights, exhaust grilles, and a wedge turret with sights, hatches, smoke dischargers, a rear rack and a gun with a thermal sleeve and fume extractor.
+  - **Motorbike:** a sport bike with a tubular frame, an engine with cooling fins, a teardrop tank, a fairing with a windscreen, a fork, a swingarm, an exhaust, fenders and a brake disc.
+- **Nothing glides through anything:**
+  - Cars collide as real rectangles. Before, they were chains of circles, so the corners could sink into each other.
+  - Trees, lamp posts and bins hit the car's real outline, corners included.
+  - People keep a little personal space and no longer walk through each other. You can push through a crowd, and people make way. People talking keep a natural distance.
+  - Someone standing in front of or behind a car is pushed out the shortest way, not always sideways.
+- **More realistic sound:**
+  - **Engines:**
+    - The engine sound comes from a model of the engine. A gearbox turns the speed into revs, and you hear the gear changes, with a short dip on every upshift. The revs and the number of cylinders give the pitch.
+    - Each car type has its own engine: a four-cylinder in the Kompakt, a six in the Limousine and the police car, a sporty six in the Sportwagen, a ten-cylinder in the Supersportwagen, diesels with their clatter in the taxi, SUV and van, heavy diesels in buses and lorries, a twin in the motorbike and a tank engine.
+    - Pressing the gas makes the engine louder and harsher, and the exhaust hisses.
+  - **Traffic:** up to five cars around you have their own engines. They get quieter and duller with distance, are placed left and right, and change pitch as they pass (the Doppler effect).
+  - **Sirens:** the German two-tone siren (a' – d''). The two nearest sirens are positional, with the Doppler effect as they pass.
+  - **Echo:** the city echoes. Gunshots, explosions, crashes and horns ring off the house fronts.
+  - **One-shots:**
+    - Gunshots have a sharp crack, a bang and an echo.
+    - Explosions rumble and are followed by falling debris.
+    - Crashes sound like metal, with the tinkling of glass on hard hits.
+    - Horns are two-tone and brassy.
+    - Tyres squeal when you skid.
+  - **Voices:**
+    - People scream when they run in panic, cry out when they are hit, and some shout "Hilfe!" or "Lauft!".
+    - Police on foot shout "Polizei! Stehen bleiben!" or "Hände hoch!".
+    - Racing past someone on the pavement gets you a "Pass auf, du Depp!".
+    - Spoken lines in the game (like an owner shouting after his stolen car) are now said out loud.
+    - The voices use your device's German speech voices, with a different pitch and pace for each person.
+  - **Ambience:** where many people stand together (Marienplatz, the Christkindlmarkt) you hear the murmur of voices, and in town the church bells strike the hours.
 - **Quality settings:** "Hoch" uses the sharpest facades (512 px) and all relief maps, "Mittel" uses smaller facades but keeps the relief, and "Niedrig" switches the relief and the shadows off for older iPads. The resolution still adapts automatically if the frame rate drops.
 - **Smooth while flying:** the ground textures of the city are reused from a fixed pool instead of being created anew as you fly, so memory stays flat and the iPad no longer runs out of it. At height the game draws the whole city from one detailed overview map, so nothing loads in patches and no buildings look see-through.
 - **Far view:** fog and view distance grow with altitude. The picture quality stays the same.

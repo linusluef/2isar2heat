@@ -16,48 +16,56 @@ IH.saveSettings=saveSettings;
 let S,W,R3,G,P,NET;
 
 /* ---------- audio ---------- */
-let AC=null,master,engOsc,engGain,engF,sirOsc,sirGain,noiseBuf,skidG,rainG;
+let AC=null,master,engOsc,engGain,engF,sirOsc,sirGain,noiseBuf,skidG,rainG,fxBus=null,revWet=null,sqO=null,sqG=null;
 function initAudio(){
   if(AC){if(AC.state==='suspended')AC.resume();return}
   try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=IH.settings.muted?0:0.55;master.connect(AC.destination);
     noiseBuf=AC.createBuffer(1,AC.sampleRate*1.5,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
     IH.audio={AC,master,noiseBuf};
+    // the city echoes: one-shot sounds go through a short street reverb (synthetic impulse response: early reflections off the facades, then a decaying tail)
+    fxBus=AC.createGain();fxBus.connect(master);try{const conv=AC.createConvolver();const len=Math.floor(AC.sampleRate*1.7),ir=AC.createBuffer(2,len,AC.sampleRate);
+      for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);for(let i=0;i<len;i++){const t=i/AC.sampleRate;d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.2)*Math.exp(-t*2.6)*0.55}
+        for(const[tt,a]of[[0.023,0.7],[0.041,0.5],[0.067,0.42],[0.09,0.3],[0.13,0.25],[0.19,0.18]]){const i=Math.floor((tt+(ch?0.004:0))*AC.sampleRate);for(let k=0;k<60;k++)d[i+k]+=(Math.random()*2-1)*a*(1-k/60)}}
+      conv.buffer=ir;revWet=AC.createGain();revWet.gain.value=0.32;fxBus.connect(conv);conv.connect(revWet);revWet.connect(master)}catch(e){}
+    buildWaves();
     engOsc=AC.createOscillator();engOsc.type='sawtooth';engF=AC.createBiquadFilter();engF.type='lowpass';engF.frequency.value=380;engGain=AC.createGain();engGain.gain.value=0;engOsc.connect(engF);engF.connect(engGain);engGain.connect(master);engOsc.start();
     sirOsc=AC.createOscillator();sirOsc.type='triangle';sirGain=AC.createGain();sirGain.gain.value=0;sirOsc.connect(sirGain);sirGain.connect(master);sirOsc.start();
     const sk=AC.createBufferSource();sk.buffer=noiseBuf;sk.loop=true;const skf=AC.createBiquadFilter();skf.type='bandpass';skf.frequency.value=1800;skf.Q.value=3;skidG=AC.createGain();skidG.gain.value=0;sk.connect(skf);skf.connect(skidG);skidG.connect(master);sk.start();
+    // tyre squeal: a wavering tone on top of the scrub noise
+    sqO=AC.createOscillator();sqO.type='triangle';sqO.frequency.value=1150;const sqF=AC.createBiquadFilter();sqF.type='bandpass';sqF.frequency.value=1250;sqF.Q.value=4;sqG=AC.createGain();sqG.gain.value=0;sqO.connect(sqF);sqF.connect(sqG);sqG.connect(master);sqO.start();
     const hr=AC.createBufferSource();hr.buffer=noiseBuf;hr.loop=true;const hf=AC.createBiquadFilter();hf.type='lowpass';hf.frequency.value=260;heliG=AC.createGain();heliG.gain.value=0;const lfo=AC.createOscillator();lfo.frequency.value=13;const lfoG=AC.createGain();lfoG.gain.value=0;lfo.connect(lfoG);lfoG.connect(heliG.gain);heliLfo=lfoG;hr.connect(hf);hf.connect(heliG);heliG.connect(master);hr.start();lfo.start();
     initAudio2();
     const rn=AC.createBufferSource();rn.buffer=noiseBuf;rn.loop=true;const rf=AC.createBiquadFilter();rf.type='highpass';rf.frequency.value=900;const rf2=AC.createBiquadFilter();rf2.type='lowpass';rf2.frequency.value=5200;rainG=AC.createGain();rainG.gain.value=0;rn.connect(rf);rf.connect(rf2);rf2.connect(rainG);rainG.connect(master);rn.start();
   }catch(e){AC=null}
 }
 function distVol(x,y){if(x===undefined)return 1;const t=IH.cam.target;return clamp(1-hypot(x-t.x,y-t.y)/110,0,1)}
-function noise(dur,type,freq,vol,q){const t=AC.currentTime;const s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type=type;f.frequency.value=freq;if(q)f.Q.value=q;const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);s.connect(f);f.connect(g);g.connect(master);s.start(t,Math.random()*0.4,dur+0.05)}
-function tone(f1,f2,dur,type,vol,delay){const t=AC.currentTime+(delay||0);const o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f1,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);const g=AC.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+0.05)}
+function noise(dur,type,freq,vol,q){const t=AC.currentTime;const s=AC.createBufferSource();s.buffer=noiseBuf;const f=AC.createBiquadFilter();f.type=type;f.frequency.value=freq;if(q)f.Q.value=q;const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(0.001,t+dur);s.connect(f);f.connect(g);g.connect(fxBus||master);s.start(t,Math.random()*0.4,dur+0.05)}
+function tone(f1,f2,dur,type,vol,delay){const t=AC.currentTime+(delay||0);const o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f1,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);const g=AC.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.connect(g);g.connect(fxBus||master);o.start(t);o.stop(t+dur+0.05)}
 function sfx(k,v,x,y,a){
   if(!AC||IH.settings.muted)return;const vol=(v===undefined?1:v)*distVol(x,y);if(vol<0.02)return;
   switch(k){
-    case'shot':noise(0.13,'highpass',700,0.55*vol);tone(180,60,0.08,'square',0.12*vol);break;
-    case'schrot':noise(0.3,'lowpass',1400,0.8*vol);tone(120,40,0.15,'square',0.15*vol);break;
-    case'mp':noise(0.07,'highpass',900,0.4*vol);break;
-    case'boom':noise(1.1,'lowpass',420,1.0*vol);tone(90,30,0.7,'sine',0.6*vol);break;
-    case'crash':noise(0.22,'bandpass',500,0.6*vol,0.8);break;
-    case'punch':noise(0.08,'lowpass',300,0.6*vol);break;
+    case'shot':crack(vol,1);break;
+    case'schrot':crack(vol*1.2,1.6);noise(0.35,'lowpass',900,0.6*vol);break;
+    case'mp':crack(vol*0.75,0.7);break;
+    case'boom':noise(0.05,'highpass',1500,0.9*vol);noise(1.6,'lowpass',380,1.1*vol);noise(2.4,'lowpass',140,0.9*vol);tone(70,24,1.2,'sine',0.75*vol);setTimeout(()=>{if(AC)debris(vol*0.5)},250);break;
+    case'crash':metal(vol);break;
+    case'punch':noise(0.08,'lowpass',300,0.6*vol);tone(110,60,0.07,'sine',0.25*vol);break;
     case'pick':tone(520,1040,0.14,'square',0.12*vol);break;
     case'cash':tone(880,0,0.08,'square',0.1*vol);tone(1320,0,0.12,'square',0.1*vol,0.08);break;
-    case'horn':tone(392,0,0.32,'square',0.09*vol);tone(494,0,0.32,'square',0.07*vol);break;
+    case'horn':carHorn(415,523,0.42,0.11*vol);break;
     case'win':[523,659,784,1046].forEach((f,i)=>tone(f,0,0.16,'square',0.1*vol,i*0.09));break;
     case'fail':[392,330,262].forEach((f,i)=>tone(f,0,0.22,'sawtooth',0.08*vol,i*0.14));break;
     case'ring':tone(1200,0,0.06,'square',0.05*vol);tone(1200,0,0.06,'square',0.05*vol,0.1);break;
     case'splash':noise(0.6,'lowpass',900,0.6*vol);break;
-    case'door':noise(0.06,'lowpass',600,0.35*vol);break;
+    case'door':noise(0.05,'lowpass',500,0.35*vol);tone(140,90,0.06,'sine',0.18*vol);noise(0.03,'bandpass',2400,0.08*vol,3);break;
     case'nitro':noise(0.8,'bandpass',900,0.6*vol,1.2);tone(200,600,0.6,'sawtooth',0.06*vol);break;
     case'beep':tone(1500,0,0.05,'square',0.06*vol);break;
     case'throw':noise(0.12,'highpass',2000,0.2*vol);break;
     case'chat':tone(880,1180,0.09,'sine',0.08*vol);break;
-    case'gewehr':noise(0.45,'lowpass',2200,0.9*vol);tone(140,40,0.25,'square',0.18*vol);tone(900,300,0.05,'sawtooth',0.08*vol);break;
+    case'gewehr':crack(vol*1.15,1.3);noise(0.5,'lowpass',700,0.5*vol);break;
     case'alarm':tone(980,0,0.2,'square',0.06*vol);tone(740,0,0.2,'square',0.06*vol,0.22);break;
     case'honk':{const H=[[349,440],[415,523],[311,392],[466,587],[370,466]][(a|0)%5];const n=((a|0)%3===0)?2:1;const len=0.18+((a|0)%4)*0.07;
-      for(let i=0;i<n;i++){tone(H[0],0,len,'sawtooth',0.035*vol,i*(len+0.08));tone(H[1],0,len,'square',0.03*vol,i*(len+0.08))}break}
+      for(let i=0;i<n;i++)carHorn(H[0],H[1],len,0.05*vol,i*(len+0.08),x,y);break}
     case'liftoff':noise(1.4,'lowpass',500,0.35*vol);break;
     case'touchdown':noise(0.09,'bandpass',2400,0.5*vol,4);noise(0.09,'bandpass',2100,0.4*vol,4);setTimeout(()=>noise(0.08,'bandpass',2300,0.3*vol,4),110);tone(70,40,0.25,'sine',0.35*vol);break;
     case'start':{// starter motor, then the engine catches
@@ -67,6 +75,93 @@ function sfx(k,v,x,y,a){
   }
 }
 let skidV=0,heliG=null,heliLfo=null;
+// a gunshot: the supersonic crack, the bang, and the boom thrown back by the houses
+function crack(vol,size){const t=AC.currentTime;noise(0.03,'highpass',2500,0.6*vol);noise(0.12*size,'bandpass',900,0.9*vol,0.7);noise(0.25*size,'lowpass',260,0.7*vol);tone(150,45,0.12*size,'sine',0.35*vol);
+  const d=0.09+Math.random()*0.08;setTimeout(()=>{if(AC)noise(0.3*size,'lowpass',500,0.22*vol)},d*1000)}
+// metal on metal: a few ringing resonances, a dull thud, and on hard hits some glass
+function metal(vol){const t=AC.currentTime;tone(70,40,0.18,'sine',0.5*vol);noise(0.12,'lowpass',400,0.7*vol);
+  for(let i=0;i<4;i++){const f=350+Math.random()*2200;noise(0.25+Math.random()*0.35,'bandpass',f,0.25*vol,8+Math.random()*12)}
+  if(vol>0.45)for(let i=0;i<5;i++)setTimeout(()=>{if(AC)noise(0.05+Math.random()*0.1,'bandpass',4000+Math.random()*4000,0.12*vol,6)},40+i*45+Math.random()*60)}
+function debris(vol){for(let i=0;i<7;i++)setTimeout(()=>{if(AC)noise(0.06+Math.random()*0.12,'bandpass',600+Math.random()*2400,0.18*vol,3)},i*90+Math.random()*120)}
+// a car horn: two brassy tones through a horn resonance, with a short attack and release
+function carHorn(f1,f2,dur,vol,delay,x,y){const t=AC.currentTime+(delay||0);const out=AC.createGain();out.gain.setValueAtTime(0.0001,t);out.gain.exponentialRampToValueAtTime(vol,t+0.025);out.gain.setValueAtTime(vol,t+dur);out.gain.exponentialRampToValueAtTime(0.0001,t+dur+0.06);
+  const bp=AC.createBiquadFilter();bp.type='peaking';bp.frequency.value=2000;bp.gain.value=8;bp.Q.value=1.2;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3800;
+  for(const f of[f1,f2]){const o=AC.createOscillator();o.setPeriodicWave(WAVES.horn);o.frequency.value=f*(1+(Math.random()-0.5)*0.006);o.connect(bp);o.start(t);o.stop(t+dur+0.1)}
+  bp.connect(lp);lp.connect(out);let dst=fxBus||master;if(x!==undefined&&AC.createStereoPanner){const pn=AC.createStereoPanner();pn.pan.value=panOf(x,y);out.connect(pn);pn.connect(dst)}else out.connect(dst)}
+function panOf(x,y){const t=IH.cam.target||{x:0,y:0},yaw=IH.cam.yaw||0;return clamp(((x-t.x)*Math.cos(yaw)+(y-t.y)*Math.sin(yaw))/22,-0.85,0.85)}
+/* ---------- engines: rpm from speed through a gearbox, a firing frequency from the cylinders, harmonics per engine type ---------- */
+const WAVES={};
+function wave(h){const re=new Float32Array(h.length+1),im=new Float32Array(h.length+1);h.forEach((a,i)=>{im[i+1]=a*(i%2?0.85:1)});return AC.createPeriodicWave(re,im)}
+function buildWaves(){WAVES.p=wave([1,0.72,0.5,0.38,0.3,0.22,0.17,0.13,0.1,0.08,0.06]);WAVES.s=wave([1,0.85,0.66,0.6,0.52,0.45,0.4,0.34,0.3,0.26,0.22,0.2,0.17,0.15]);
+  WAVES.d=wave([1,0.95,0.45,0.32,0.18,0.12,0.08,0.05]);WAVES.D=wave([1,1.1,0.7,0.45,0.3,0.18,0.12,0.08]);WAVES.b=wave([1,0.45,0.65,0.4,0.48,0.32,0.38,0.26,0.3,0.22,0.24,0.18]);
+  WAVES.horn=wave([0.5,1,0.85,0.7,0.55,0.4,0.3,0.22,0.16,0.12]);WAVES.siren=wave([1,0.15,0.55,0.1,0.3,0.06,0.18,0.04,0.1])}
+const ENG={kompakt:{c:4,i:850,r:6200,k:'p'},limousine:{c:6,i:700,r:6000,k:'p'},taxi:{c:4,i:780,r:4600,k:'d'},polizei:{c:6,i:750,r:6200,k:'p'},sport:{c:6,i:950,r:7300,k:'s'},super:{c:10,i:1050,r:8600,k:'s'},
+  suv:{c:6,i:700,r:5200,k:'d'},polsuv:{c:6,i:700,r:5400,k:'d'},transporter:{c:4,i:760,r:4300,k:'d'},krankenwagen:{c:4,i:760,r:4300,k:'d'},bus:{c:6,i:600,r:2500,k:'D'},bierlaster:{c:6,i:600,r:2400,k:'D'},
+  feuerwehr:{c:6,i:620,r:2600,k:'D'},miltruck:{c:6,i:620,r:2600,k:'D'},motorrad:{c:2,i:1250,r:10500,k:'b'},panzer:{c:12,i:650,r:2900,k:'D'}};
+const GEARS=[0.18,0.33,0.5,0.67,0.84,1.02];
+// rpm and load for a car (gear kept per car with hysteresis; a short dip on every upshift)
+const engState=new WeakMap();
+function engineRpm(c,dt){const e=ENG[c.type]||ENG.kompakt;let st=engState.get(c);if(!st)engState.set(c,st={g:0,rpm:e.i,shift:0,load:0});
+  const vmax=Math.max(8,(c.t.max||30)*(c.up&&c.up.eng?1.15:1)),sp=Math.abs(c.vf||0),gas=clamp(Math.abs(c.gas||0),0,1);
+  const top=k=>GEARS[k]*vmax;if(st.g<GEARS.length-1&&sp>top(st.g)*0.94){st.g++;st.shift=0.16}else if(st.g>0&&sp<top(st.g-1)*0.62)st.g--;
+  const frac=clamp(sp/top(st.g),0,1.05),want=e.i+(e.r-e.i)*(st.g===0?Math.max(frac,gas*0.25):frac)+(sp<0.5?gas*(e.r-e.i)*0.35:0);
+  st.rpm+=(want-st.rpm)*Math.min(1,dt*(st.shift>0?14:7));st.shift=Math.max(0,st.shift-dt);st.load+=(((c.gas||0)>0.05?gas:0)-st.load)*Math.min(1,dt*6);
+  return{f0:st.rpm/60*e.c/2,load:st.shift>0?0.1:st.load,rpmK:(st.rpm-e.i)/(e.r-e.i),k:e.k}}
+function makeEngVoice(){const v={};v.a=AC.createOscillator();v.b=AC.createOscillator();v.a.setPeriodicWave(WAVES.p);v.b.setPeriodicWave(WAVES.p);v.k='p';
+  v.f=AC.createBiquadFilter();v.f.type='lowpass';v.f.Q.value=0.9;v.bg=AC.createGain();v.bg.gain.value=0.25;v.g=AC.createGain();v.g.gain.value=0;
+  v.a.connect(v.f);v.b.connect(v.bg);v.bg.connect(v.f);v.f.connect(v.g);
+  // exhaust hiss and (for diesels) the clatter: noise pulsed at the firing frequency
+  const ns=AC.createBufferSource();ns.buffer=noiseBuf;ns.loop=true;ns.start(0,Math.random());v.hf=AC.createBiquadFilter();v.hf.type='bandpass';v.hf.frequency.value=1200;v.hf.Q.value=0.6;v.hg=AC.createGain();v.hg.gain.value=0;ns.connect(v.hf);v.hf.connect(v.hg);v.hg.connect(v.g);
+  v.cl=AC.createGain();v.cl.gain.value=0;const chp=AC.createBiquadFilter();chp.type='highpass';chp.frequency.value=2200;ns.connect(chp);chp.connect(v.cl);v.clm=AC.createGain();v.clm.gain.value=0;v.a.connect(v.clm);v.clm.connect(v.cl.gain);v.cl.connect(v.g);
+  v.out=v.g;if(AC.createStereoPanner){v.pn=AC.createStereoPanner();v.g.connect(v.pn);v.out=v.pn}v.out.connect(master);v.a.start();v.b.start();return v}
+function setEngVoice(v,e,vol,pan,doppler,dist){const t=AC.currentTime;if(v.k!==e.k){v.a.setPeriodicWave(WAVES[e.k]);v.b.setPeriodicWave(WAVES[e.k]);v.k=e.k}
+  const f=Math.max(12,e.f0*(doppler||1));v.a.frequency.setTargetAtTime(f,t,0.03);v.b.frequency.setTargetAtTime(f*0.5,t,0.03);
+  const air=dist?clamp(1-dist/90,0.25,1):1;v.f.frequency.setTargetAtTime(Math.min(9000,(f*(3+e.load*7+e.rpmK*3)+250)*air),t,0.05);
+  v.bg.gain.setTargetAtTime(e.k==='s'||e.k==='D'?0.38:e.k==='b'?0.15:0.25,t,0.1);
+  v.hg.gain.setTargetAtTime((0.08+e.load*0.5)*(0.3+e.rpmK)*(e.k==='s'?1.4:1)*0.18,t,0.06);v.hf.frequency.setTargetAtTime(700+e.rpmK*1800,t,0.1);
+  const dz=e.k==='d'||e.k==='D';v.clm.gain.setTargetAtTime(dz?0.5:0,t,0.1);v.cl.gain.setTargetAtTime(0,t,0.1);
+  v.g.gain.setTargetAtTime(vol*(0.55+0.45*e.load)*(0.7+0.3*e.rpmK),t,0.06);if(v.pn)v.pn.pan.setTargetAtTime(pan||0,t,0.08)}
+/* ---------- the German two-tone siren (Martinshorn): a' and d'', a positional voice for the two nearest sirens ---------- */
+function makeSirVoice(){const v={};v.o=AC.createOscillator();v.o.setPeriodicWave(WAVES.siren);v.f=AC.createBiquadFilter();v.f.type='peaking';v.f.frequency.value=1600;v.f.gain.value=6;v.lp=AC.createBiquadFilter();v.lp.type='lowpass';v.lp.frequency.value=5000;
+  v.g=AC.createGain();v.g.gain.value=0;v.o.connect(v.f);v.f.connect(v.lp);v.lp.connect(v.g);v.out=v.g;if(AC.createStereoPanner){v.pn=AC.createStereoPanner();v.g.connect(v.pn);v.out=v.pn}v.out.connect(fxBus||master);v.o.start();return v}
+/* ---------- voices: screams and shouts. A short sung vowel through vocal formants for screams; system speech for words ---------- */
+function scream(x,y,female,kind){if(!AC)return;const vol=distVol(x,y)*0.5;if(vol<0.03)return;const t=AC.currentTime;const base=(female?420:230)*(0.9+Math.random()*0.25);const dur=kind==='pain'?0.28:kind==='die'?0.9:0.55+Math.random()*0.4;
+  const o=AC.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(base*(kind==='pain'?1.3:1),t);o.frequency.linearRampToValueAtTime(base*(kind==='die'?0.7:1.35),t+dur*0.35);o.frequency.linearRampToValueAtTime(base*(kind==='die'?0.5:1.1),t+dur);
+  const vib=AC.createOscillator();vib.frequency.value=6+Math.random()*3;const vg=AC.createGain();vg.gain.value=base*0.04;vib.connect(vg);vg.connect(o.frequency);
+  const out=AC.createGain();out.gain.setValueAtTime(0.0001,t);out.gain.exponentialRampToValueAtTime(vol,t+0.04);out.gain.setValueAtTime(vol,t+dur*0.7);out.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  for(const[fq,q,a]of(female?[[950,8,1],[1500,9,0.7],[2900,10,0.35]]:[[750,7,1],[1150,8,0.7],[2500,10,0.3]])){const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=fq;bp.Q.value=q;const gg=AC.createGain();gg.gain.value=a*2.2;o.connect(bp);bp.connect(gg);gg.connect(out)}
+  const ns=AC.createBufferSource();ns.buffer=noiseBuf;const nf=AC.createBiquadFilter();nf.type='bandpass';nf.frequency.value=2200;const ng=AC.createGain();ng.gain.value=0.12;ns.connect(nf);nf.connect(ng);ng.connect(out);
+  let dst=fxBus||master;if(AC.createStereoPanner){const pn=AC.createStereoPanner();pn.pan.value=panOf(x,y);out.connect(pn);pn.connect(dst)}else out.connect(dst);
+  o.start(t);vib.start(t);ns.start(t,Math.random());o.stop(t+dur+0.05);vib.stop(t+dur+0.05);ns.stop(t+dur+0.05)}
+let shoutT=0;
+function shout(txt,x,y,female,urgent){try{if(IH.settings.muted||!window.speechSynthesis||G.cut)return;const now=performance.now()/1000;if(now-shoutT<(urgent?1.2:2.6))return;const vol=x===undefined?0.8:distVol(x,y);if(vol<0.12)return;
+    if(speechSynthesis.speaking||speechSynthesis.pending){if(!urgent)return;speechSynthesis.cancel()}shoutT=now;
+    const u=new SpeechSynthesisUtterance(txt);u.lang='de-DE';u.rate=1.08+Math.random()*0.25;u.pitch=(female?1.25:0.85)+(Math.random()-0.5)*0.35;u.volume=Math.min(1,vol*1.1);const v=IH.pickVoice&&IH.pickVoice(female?'f':'m');if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
+IH.shout=shout;
+const LINES={flee:['Hilfe!','Lauft!','Weg hier!','Oh mein Gott!','Polizei! Hilfe!','Der hat a Waffe!'],hit:['Au!','Spinnst du?','Pass doch auf!','Hey!'],near:['Pass auf, du Depp!','Spinnst du?','Hey, schau wo du hinfahrst!','Langsam!'],
+  cop:['Polizei! Stehen bleiben!','Hände hoch!','Keine Bewegung!','Stehen bleiben!','Sie sind festgenommen!'],bump:['Hey!','Pass doch auf!','Entschuldigung!','Obacht!']};
+const pedPrev=new WeakMap();let crowdG=null,crowdT=0,voiceCD=0,bellNext=-1;
+function voicesTick(dt){
+  if(!AC||G.state!=='play'||G.paused)return;const lis=IH.cam.target||{x:0,y:0};voiceCD-=dt;let crowd=0;
+  for(const p of S.peds){const d=Math.abs(p.x-lis.x)+Math.abs(p.y-lis.y);if(d>60){pedPrev.set(p,p.state);continue}if(d<28&&(p.state==='walk'||p.state==='idle'))crowd+=p.act==='talk'?2:p.act==='call'?1.5:0.35;
+    const prev=pedPrev.get(p);pedPrev.set(p,p.state);if(prev===undefined||prev===p.state)continue;const fem=(typeof p.id==='number'?p.id:0)%2===1&&p.kind==='civ';
+    if(p.state==='flee'&&prev!=='flee'&&voiceCD<=0&&Math.random()<0.55){voiceCD=0.9;if(Math.random()<0.55)scream(p.x,p.y,fem,'fear');else shout(LINES.flee[Math.floor(Math.random()*LINES.flee.length)],p.x,p.y,fem,true)}
+    else if(p.state==='down'&&prev!=='down'&&prev!=='dead'){scream(p.x,p.y,fem,'pain')}
+    else if(p.state==='dead'&&prev!=='dead'&&prev!=='down'){scream(p.x,p.y,fem,'die')}}
+  // cops on foot shout at you when they are close
+  if(S.stars()>0&&voiceCD<=0){for(const p of S.peds){if(p.kind!=='cop'||p.mil||p.state==='dead'||p.state==='down')continue;const d=Math.hypot(p.x-P.x,p.y-P.y);if(d<22&&Math.random()<dt*0.35){voiceCD=4;shout(LINES.cop[Math.floor(Math.random()*LINES.cop.length)],p.x,p.y,false,false);break}}}
+  // near misses: a car (yours) races past someone on the pavement
+  const c=P&&P.inCar;if(c&&Math.abs(c.vf||0)>12&&voiceCD<=0){for(const p of S.peds){if(p.kind!=='civ'||p.state!=='walk')continue;const d=Math.hypot(p.x-c.x,p.y-c.y);if(d<3.2&&Math.random()<0.4){voiceCD=3;shout(LINES.near[Math.floor(Math.random()*LINES.near.length)],p.x,p.y,(p.id|0)%2===1,false);break}}}
+  // a murmur of voices where many people stand together (squares, markets)
+  if(!crowdG){const mk=()=>{const g=AC.createGain();g.gain.value=0;return g};crowdG=mk();crowdG.connect(master);
+    for(const[f,r]of[[520,3.1],[880,4.7],[1350,5.9],[2300,3.7],[700,6.6]]){const ns=AC.createBufferSource();ns.buffer=noiseBuf;ns.loop=true;ns.playbackRate.value=0.8+Math.random()*0.3;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=f;bp.Q.value=6;
+      const am=AC.createGain();am.gain.value=0.5;const lfo=AC.createOscillator();lfo.frequency.value=r;const lg=AC.createGain();lg.gain.value=0.5;lfo.connect(lg);lg.connect(am.gain);ns.connect(bp);bp.connect(am);am.connect(crowdG);ns.start(0,Math.random());lfo.start()}}
+  crowdG.gain.setTargetAtTime(clamp(crowd/14,0,1)*0.09,AC.currentTime,0.8);
+  // church bells strike the hour in town (Frauenkirche, Peterskirche ...)
+  const tod=IH.env?IH.env.tod:12,h=Math.floor(tod);if(bellNext<0)bellNext=h+1;if(tod>=bellNext&&tod<bellNext+0.5){const n=((bellNext%12)||12);bellNext=(bellNext+1)%24||24;if(lis.x<1150&&lis.y<1200&&!(P.inCar&&P.inCar.t.plane))for(let i=0;i<n;i++)setTimeout(()=>{if(AC)bell(lis.x<900?0.5:0.25)},i*1600)}else if(tod<bellNext-1.5)bellNext=h+1;
+}
+function bell(vol){const t=AC.currentTime,f=196*(0.98+Math.random()*0.04);for(const[m,a,dur]of[[0.5,0.5,5],[1,1,4],[1.19,0.6,3],[1.5,0.4,2.5],[2,0.5,2.2],[2.52,0.25,1.6],[3,0.2,1.3]]){const o=AC.createOscillator();o.type='sine';o.frequency.value=f*m;const g=AC.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(a*vol*0.05,t+0.008);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.connect(g);g.connect(fxBus||master);o.start(t);o.stop(t+dur+0.1)}}
+
 /* ---------- extended sound: car/bike/aircraft engines, traffic, footsteps, ambience ---------- */
 let X=null;
 function initAudio2(){
@@ -106,9 +201,9 @@ function audioTick2(dt){
   // --- own vehicle ---
   const plane=play&&c&&c.t.plane?c:null,bike=play&&c&&c.t.bike;
   if(c&&c!==X.lastCar){X.lastCar=c;if(play)sfx(c.t.plane?(c.type==='cessna'?'start':'spool'):'start',c.t.plane?0.9:0.7)}else if(!c)X.lastCar=null;
-  if(play&&c&&!plane){const s=Math.abs(c.vf||0);const base=bike?62:38;const f=base+s*(bike?4.2:3)+((s/9)%1)*(bike?22:14);engOsc.frequency.setTargetAtTime(f,t,0.05);X.eng2.frequency.setTargetAtTime(f*0.5,t,0.05);
-    engF.frequency.setTargetAtTime((bike?520:300)+s*(bike?18:13),t,0.1);engGain.gain.setTargetAtTime(bike?0.045:0.05,t,0.1);X.eng2G.gain.setTargetAtTime(bike?0.35:0.6,t,0.1)}
-  else{engGain.gain.setTargetAtTime(0,t,0.1);X.eng2G.gain.setTargetAtTime(0,t,0.1)}
+  engGain.gain.setTargetAtTime(0,t,0.1);X.eng2G.gain.setTargetAtTime(0,t,0.1);
+  if(!X.me)X.me=makeEngVoice();
+  if(play&&c&&!plane&&!c.dead){const e=engineRpm(c,dt);setEngVoice(X.me,e,(bike?0.13:c.t.tank?0.18:0.12),0,1,0)}else X.me.g.gain.setTargetAtTime(0,t,0.1);
   let pG=0,wG=0,rG=0,windG=0;
   if(plane){const thr=c.thr||0,sp=Math.max(0,c.spd||0),T=c.t.plane,kind=c.type;const air=!!c.air;
     if(kind==='kampfheli'){const bpf=17+thr*5+sp*0.04;X.prop.frequency.setTargetAtTime(bpf,t,0.3);X.prop2.frequency.setTargetAtTime(bpf/2,t,0.3);X.propF.frequency.setTargetAtTime(260+thr*240,t,0.3);pG=0.015+thr*0.075;X.whine.frequency.setTargetAtTime(3300+thr*700,t,0.6);wG=0.002+thr*0.004;rG=0.006+thr*0.012}
@@ -127,7 +222,12 @@ function audioTick2(dt){
   const cand=[];if(play){for(const k of S.cars){if(k===c||k.dead||k.parked||k.t.plane)continue;const sp=Math.abs(k.vf||0);if(sp<0.8)continue;const d=Math.hypot(k.x-lis.x,k.y-lis.y);if(d<48)cand.push([d,k,sp])}
     for(const k of IH.remote.cars){if(k.t&&k.t.plane)continue;const sp=Math.hypot(k.vx||0,k.vy||0);if(sp<0.8)continue;const d=Math.hypot(k.x-lis.x,k.y-lis.y);if(d<48)cand.push([d,k,sp])}}
   cand.sort((a,b)=>a[0]-b[0]);
-  for(let i=0;i<X.tv.length;i++){const v=X.tv[i],e=cand[i];if(!e){v.g.gain.setTargetAtTime(0,t,0.15);continue}const[d,k,sp]=e;const idn=typeof k.id==='number'?k.id:[...String(k.id)].reduce((h,ch)=>(h*31+ch.charCodeAt(0))>>>0,7),off=(idn%7)*2.3,bk=k.t&&k.t.bike;
+  if(!X.ev){X.ev=[];for(let i=0;i<5;i++)X.ev.push(makeEngVoice())}for(const v of X.tv)v.g.gain.setTargetAtTime(0,t,0.15);
+  const lv=c?{x:c.vx||0,y:c.vy||0}:{x:P.vx||0,y:P.vy||0};
+  for(let i=0;i<X.ev.length;i++){const v=X.ev[i],e=cand[i];if(!e){v.g.gain.setTargetAtTime(0,t,0.2);continue}const[d,k,sp]=e;const en=k.remote?{f0:(ENG[k.type]||ENG.kompakt).i/60*2+sp*2.4,load:0.4,rpmK:Math.min(1,sp/30),k:(ENG[k.type]||ENG.kompakt).k}:engineRpm(k,dt);
+    const dx=k.x-lis.x,dy=k.y-lis.y,dd=Math.max(1,d),vr=((k.vx||0)-lv.x)*dx/dd+((k.vy||0)-lv.y)*dy/dd,dop=clamp(343/(343+vr),0.8,1.25);const q=1-d/48;
+    setEngVoice(v,en,q*q*(k.t.bike?0.11:['bus','bierlaster','feuerwehr','miltruck'].includes(k.type)?0.16:0.095),clamp((dx*cy+dy*sy)/22,-0.9,0.9),dop,d)}
+  if(false)for(let i=0;i<X.tv.length;i++){const v=X.tv[i],e=cand[i];if(!e){v.g.gain.setTargetAtTime(0,t,0.15);continue}const[d,k,sp]=e;const idn=typeof k.id==='number'?k.id:[...String(k.id)].reduce((h,ch)=>(h*31+ch.charCodeAt(0))>>>0,7),off=(idn%7)*2.3,bk=k.t&&k.t.bike;
     const f=(bk?58:34)+off+sp*(bk?3.6:2.6)+((sp/9)%1)*10;if(!isFinite(f)){v.g.gain.setTargetAtTime(0,t,0.15);continue}v.o.frequency.setTargetAtTime(f,t,0.08);v.o2.frequency.setTargetAtTime(f*0.5,t,0.08);v.f.frequency.setTargetAtTime(240+sp*10,t,0.1);
     const q=1-d/48;const gv=q*q*(0.012+Math.min(sp,40)*0.0012);if(!isFinite(f)||!isFinite(gv)){v.g.gain.setTargetAtTime(0,t,0.15);continue}v.g.gain.setTargetAtTime(gv,t,0.12);
     if(v.pn){const dx=k.x-lis.x,dy=k.y-lis.y;v.pn.pan.setTargetAtTime(clamp((dx*cy+dy*sy)/22,-0.9,0.9),t,0.1)}}
@@ -144,10 +244,16 @@ function audioTick2(dt){
 let aT=0;
 function audioTick(){
   if(!AC)return;const t=AC.currentTime;const now=performance.now()/1000,adt=Math.min(0.1,now-(aT||now));aT=now;try{audioTick2(adt)}catch(e){console.error(e)}
-  let nd=1e9;for(const k of S.cars)if(k.siren&&!k.dead){const d=hypot(k.x-IH.cam.target.x,k.y-IH.cam.target.y);if(d<nd)nd=d}
-  for(const k of IH.remote.cars)if(k.siren){const d=hypot(k.x-IH.cam.target.x,k.y-IH.cam.target.y);if(d<nd)nd=d}
-  const sv=(G.paused||G.state==='menu')?0:clamp(1-nd/95,0,1)*0.06;sirGain.gain.setTargetAtTime(sv,t,0.08);sirOsc.frequency.setTargetAtTime((G.time%1.3)<0.65?440:587,t,0.01);
-  skidV*=0.85;skidG.gain.setTargetAtTime(G.paused?0:skidV*0.08,t,0.05);
+  sirGain.gain.setTargetAtTime(0,t,0.05);
+  {const lis=IH.cam.target||{x:0,y:0},yaw=IH.cam.yaw||0,cy=Math.cos(yaw),sy=Math.sin(yaw);const L=[];for(const k of S.cars)if(k.siren&&!k.dead)L.push(k);for(const k of IH.remote.cars)if(k.siren)L.push(k);
+    for(const k of L)k._sd=hypot(k.x-lis.x,k.y-lis.y);L.sort((a,b)=>a._sd-b._sd);if(!X.sv&&X){X.sv=[makeSirVoice(),makeSirVoice()]}
+    const me=P&&P.inCar,lv=me?{x:me.vx||0,y:me.vy||0}:{x:0,y:0};
+    if(X.sv)for(let i=0;i<2;i++){const v=X.sv[i],k=L[i];if(!k||G.paused||G.state==='menu'||k._sd>140){v.g.gain.setTargetAtTime(0,t,0.1);continue}
+      const ph=((G.time+(typeof k.id==='number'?k.id*0.37:i*0.9))%2.6)<1.3,dx=k.x-lis.x,dy=k.y-lis.y,dd=Math.max(1,k._sd),vr=((k.vx||0)-lv.x)*dx/dd+((k.vy||0)-lv.y)*dy/dd,dop=clamp(343/(343+vr),0.85,1.2);
+      v.o.frequency.setTargetAtTime((ph?440:587)*dop*(k.type==='feuerwehr'?0.92:1),t,0.015);const q=clamp(1-k._sd/140,0,1);v.g.gain.setTargetAtTime((k===me?0.07:0.11)*q*q,t,0.08);v.lp.frequency.setTargetAtTime(1800+q*4200,t,0.2);
+      if(v.pn)v.pn.pan.setTargetAtTime(k===me?0:clamp((dx*cy+dy*sy)/25,-0.85,0.85),t,0.1)}}
+  skidV*=0.85;skidG.gain.setTargetAtTime(G.paused?0:skidV*0.07,t,0.05);if(sqG){sqG.gain.setTargetAtTime(G.paused?0:skidV*skidV*0.035,t,0.05);sqO.frequency.setTargetAtTime(1050+Math.random()*260+skidV*150,t,0.03)}
+  try{voicesTick(adt)}catch(e){}
   rainG.gain.setTargetAtTime((IH.env?IH.env.rain:0)*0.05,t,0.4);
   if(heliG){const h=S.heli;const v=(h&&h.on&&!G.paused&&G.state!=='menu')?clamp(1-hypot(h.x-IH.cam.target.x,h.y-IH.cam.target.y)/240,0,1)*0.35:0;heliG.gain.setTargetAtTime(v,t,0.3);heliLfo.gain.setTargetAtTime(v*0.9,t,0.3)}
 }
@@ -160,7 +266,7 @@ function setTxt(id,v){if(cache[id]!==v){cache[id]=v;$(id).textContent=v}}
 function setHidden(id,h){if(cache['h_'+id]!==h){cache['h_'+id]=h;$(id).hidden=h}}
 let bannerT=0,toastT=0;
 function banner(t,s,col){$('bTitle').textContent=t;$('bTitle').style.color=col||'#ffc61a';$('bSub').textContent=s||'';$('banner').classList.add('show');bannerT=Math.max(3,(s||'').length/22+2)}
-function toast(t){$('toast').textContent=t;$('toast').classList.add('show');toastT=2.4}
+function toast(t){$('toast').textContent=t;$('toast').classList.add('show');toastT=2.4;if(typeof t==='string'&&t.startsWith('„'))shout(t.replace(/[„“]/g,''),undefined,undefined,Math.random()<0.4,true)}   // quoted lines are spoken
 const TITLES={notarzt:'Rettungsdienst',feuer:'Feuerwehr',bus:'MVG-Linie',bier:'Bierlieferung',kurier:'Kurierfahrt',sportwagen:'Auto besorgen',rennen:'Rennen',randale:'Randale',bombe:'Heiße Ware',fluchtwagen:'Fluchtwagen',flucht:'Flucht',taxi:'Taxi'};
 function fmtTod(h){const hh=Math.floor(h)%24,mm=Math.floor((h%1)*60);return String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0')}
 // where an online player is: their ped, their car, or (as a passenger) the driver's car
