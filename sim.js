@@ -1850,7 +1850,7 @@ function update(dt){
   bridgeTick();
   {const ground=activeCars.filter(c=>!(c.t.plane&&(c.z||0)>2));collideCars(ground);collideRemote(ground)}
   {const A=W.airport;if(A&&A.gate){const src=player.inCar||player;const gy=(A.gate.y0+A.gate.y1)/2;const open=G.state==='play'&&(hypot(src.x-A.gate.x,src.y-gy)<18||activeCars.some(c=>c.cop&&(c.driver==='cop'||c.driver==='copIdle')&&hypot(c.x-A.gate.x,c.y-gy)<22)||peds.some(p=>p.kind==='cop'&&hypot(p.x-A.gate.x,p.y-gy)<8));if(open!==!!A.gateOpen){A.gateOpen=open;for(const i of A.gate.cells)W.grid[i]=open?TY.FIELD:TY.RAIL}}}
-  {const B=W.base;if(B){const gx=B.gate.x,gy=B.gate.y;const open=!!B.broken||activeCars.some(c=>(c.cop||c.mil)&&!c.dead&&c.driver&&c.driver!=='player'&&hypot(c.x-gx,c.y-gy)<22)||peds.some(p=>p.kind==='cop'&&!p.guard&&hypot(p.x-gx,p.y-gy)<8);if(open!==!!B.gateOpen){B.gateOpen=open;for(const i of B.gate.cells)W.grid[i]=open?TY.PLAZA:TY.RAIL}
+  {const B=W.base;if(B){const gx=B.gate.x,gy=B.gate.y,me=player.inCar||player;const open=!!B.broken||(G.state==='play'&&!inPlane()&&hypot(me.x-gx,me.y-gy)<16)||activeCars.some(c=>(c.cop||c.mil)&&!c.dead&&c.driver&&c.driver!=='player'&&hypot(c.x-gx,c.y-gy)<22)||peds.some(p=>p.kind==='cop'&&!p.guard&&hypot(p.x-gx,p.y-gy)<8);if(open!==!!B.gateOpen){B.gateOpen=open;for(const i of B.gate.cells)W.grid[i]=open?TY.PLAZA:TY.RAIL}
     if(B.broken&&B.alarm<=0&&hypot((player.inCar||player).x-gx,(player.inCar||player).y-gy)>200)B.broken=false}}
   G.planeT=(G.planeT||0)-dt;if(G.planeT<=0){G.planeT=5;spawnPlanes(!G.planesOnce);G.planesOnce=true}
   for(let i=cars.length-1;i>=0;i--){

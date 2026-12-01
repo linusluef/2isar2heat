@@ -111,11 +111,11 @@ function engineRpm(c,dt){const e=ENG[c.type]||ENG.kompakt;let st=engState.get(c)
   return{f0:st.rpm/60*e.c/2,cr:st.rpm/60,load:st.shift>0?0.1:st.load,rpmK:clamp((st.rpm-e.i)/(e.r-e.i),0,1),k:e.k}}
 function makeEngVoice(){const v={};v.a=AC.createOscillator();v.b=AC.createOscillator();v.a.setPeriodicWave(WAVES.p);v.b.setPeriodicWave(WAVES.p);v.k='p';
   v.f=AC.createBiquadFilter();v.f.type='lowpass';v.f.Q.value=0.9;v.bg=AC.createGain();v.bg.gain.value=0.25;v.g=AC.createGain();v.g.gain.value=0;
-  v.a.connect(v.f);v.b.connect(v.bg);v.bg.connect(v.f);v.f.connect(v.g);
+  v.a.connect(v.f);v.b.connect(v.bg);v.bg.connect(v.f);v.mod=AC.createGain();v.mod.gain.value=1;v.f.connect(v.mod);v.mod.connect(v.g);   // v.mod carries the per-revolution pulse, so muting v.g is always complete silence
   // exhaust hiss and (for diesels) the clatter: noise pulsed at the firing frequency
   const ns=AC.createBufferSource();ns.buffer=noiseBuf;ns.loop=true;ns.start(0,Math.random());v.hf=AC.createBiquadFilter();v.hf.type='bandpass';v.hf.frequency.value=1200;v.hf.Q.value=0.6;v.hg=AC.createGain();v.hg.gain.value=0;ns.connect(v.hf);v.hf.connect(v.hg);v.hg.connect(v.g);
   v.cl=AC.createGain();v.cl.gain.value=0;const chp=AC.createBiquadFilter();chp.type='highpass';chp.frequency.value=2200;ns.connect(chp);chp.connect(v.cl);v.clm=AC.createGain();v.clm.gain.value=0;v.a.connect(v.clm);v.clm.connect(v.cl.gain);v.cl.connect(v.g);
-  v.am=AC.createOscillator();v.am.type='sine';v.am.frequency.value=12;v.amg=AC.createGain();v.amg.gain.value=0;v.am.connect(v.amg);v.amg.connect(v.g.gain);v.am.start();
+  v.am=AC.createOscillator();v.am.type='sine';v.am.frequency.value=12;v.amg=AC.createGain();v.amg.gain.value=0;v.am.connect(v.amg);v.amg.connect(v.mod.gain);v.am.start();
   v.out=v.g;if(AC.createStereoPanner){v.pn=AC.createStereoPanner();v.g.connect(v.pn);v.out=v.pn}v.out.connect(master);v.a.start();v.b.start();return v}
 function setEngVoice(v,e,vol,pan,doppler,dist){const t=AC.currentTime;if(v.k!==e.k){v.a.setPeriodicWave(WAVES[e.k]);v.b.setPeriodicWave(WAVES[e.k]);v.k=e.k}
   const f=Math.max(12,e.f0*(doppler||1));v.a.frequency.setTargetAtTime(f,t,0.03);v.b.frequency.setTargetAtTime(f*0.5,t,0.03);
@@ -123,7 +123,7 @@ function setEngVoice(v,e,vol,pan,doppler,dist){const t=AC.currentTime;if(v.k!==e
   v.bg.gain.setTargetAtTime(e.k==='s'?0.5:e.k==='D'?0.38:e.k==='b'?0.18:0.28,t,0.1);
   v.hg.gain.setTargetAtTime((0.06+e.load*0.4)*(0.3+e.rpmK)*(e.k==='s'?0.22:0.15),t,0.06);v.hf.frequency.setTargetAtTime(500+e.rpmK*1100,t,0.1);
   const dz=e.k==='d'||e.k==='D';v.clm.gain.setTargetAtTime(dz?0.5:0,t,0.1);v.cl.gain.setTargetAtTime(0,t,0.1);
-  const lv=vol*(0.42+0.58*e.load)*(0.78+0.22*e.rpmK);v.g.gain.setTargetAtTime(lv,t,0.06);v.am.frequency.setTargetAtTime(Math.max(6,(e.cr||e.f0*0.4)*(doppler||1)),t,0.05);v.amg.gain.setTargetAtTime(lv*(e.k==='b'?0.28:e.k==='D'||e.k==='d'?0.2:0.14)*(1-0.5*e.rpmK),t,0.08);if(v.pn)v.pn.pan.setTargetAtTime(pan||0,t,0.08)}
+  const lv=vol*(0.42+0.58*e.load)*(0.78+0.22*e.rpmK);v.g.gain.setTargetAtTime(lv,t,0.06);v.am.frequency.setTargetAtTime(Math.max(6,(e.cr||e.f0*0.4)*(doppler||1)),t,0.05);v.amg.gain.setTargetAtTime((e.k==='b'?0.28:e.k==='D'||e.k==='d'?0.2:0.14)*(1-0.5*e.rpmK),t,0.08);if(v.pn)v.pn.pan.setTargetAtTime(pan||0,t,0.08)}
 /* ---------- the German two-tone siren (Martinshorn): a' and d'', a positional voice for the two nearest sirens ---------- */
 function makeSirVoice(){const v={};v.o=AC.createOscillator();v.o.setPeriodicWave(WAVES.siren);v.f=AC.createBiquadFilter();v.f.type='peaking';v.f.frequency.value=1250;v.f.gain.value=4;v.f.Q.value=0.8;v.lp=AC.createBiquadFilter();v.lp.type='lowpass';v.lp.frequency.value=3000;v.lp.Q.value=0.5;
   v.g=AC.createGain();v.g.gain.value=0;v.o.connect(v.f);v.f.connect(v.lp);v.lp.connect(v.g);v.out=v.g;if(AC.createStereoPanner){v.pn=AC.createStereoPanner();v.g.connect(v.pn);v.out=v.pn}v.out.connect(fxBus||master);v.o.start();return v}

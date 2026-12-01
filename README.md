@@ -403,10 +403,12 @@ These work in the global lobby with other players, and alone (offline or nobody 
   - **Engines:** darker and fuller instead of whiny. The Supersportwagen no longer screams: its V10 now has body from the lower orders and only a little rasp on top. Red lines are realistic, and each engine has a slight pulse once per revolution, as real cylinders never fire perfectly evenly. Idling is quieter.
   - **Sirens:** the German Martinshorn on 440 and 585 Hz, gliding softly between the two tones, through the narrow band of a horn speaker. They are quieter, the farther of two sirens steps back behind the nearer one, and your own siren sounds muffled from inside the car.
   - **Horns:** drivers honk much less often, only after being stuck for a while, and hardly ever for no reason.
+  - **No leftover buzz:** after a vehicle exploded (or a passing car went out of earshot) a faint engine buzz and hiss could keep playing. Switched-off engines are now completely silent.
   - **Tyre squeal:** a narrow, slowly wavering band instead of a tone that jumps every frame. Warning and phone beeps are rounder.
 
 ## Collisions with buildings
 
+- **Air base gate:** the barrier at the entrance of the Fliegerhorst lifts for you from both sides, driving in and driving out. Inside, the guards still raise the alarm if they spot you. Ramming the barrier still breaks it.
 - The collision heights of the city now match what you see, accurate to a few metres. Helicopters, planes, bullets and the police's line of sight all use them.
   - Before, every house within 70 m of a landmark took the landmark's height: houses next to the BMW building counted as 100 m tall, next to the museum 40 m, next to churches 28 m. The edges of every house counted as 28 m, so you could hit an invisible wall high above a low roof.
   - Houses now use their real height: a flat roof with its parapet, or a pitched roof following its slopes and hipped ends.
