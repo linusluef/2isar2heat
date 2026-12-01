@@ -405,7 +405,20 @@ These work in the global lobby with other players, and alone (offline or nobody 
   - **Horns:** drivers honk much less often, only after being stuck for a while, and hardly ever for no reason.
   - **Tyre squeal:** a narrow, slowly wavering band instead of a tone that jumps every frame. Warning and phone beeps are rounder.
 
+## Collisions with buildings
+
+- The collision heights of the city now match what you see, accurate to a few metres. Helicopters, planes, bullets and the police's line of sight all use them.
+  - Before, every house within 70 m of a landmark took the landmark's height: houses next to the BMW building counted as 100 m tall, next to the museum 40 m, next to churches 28 m. The edges of every house counted as 28 m, so you could hit an invisible wall high above a low roof.
+  - Houses now use their real height: a flat roof with its parapet, or a pitched roof following its slopes and hipped ends.
+  - Landmarks (stadium, arena, Hauptbahnhof, Maximilianeum, Deutsches Museum, Frauenkirche, Olympic Tower, Ferris wheel and more) use heights measured from the drawn models, cell by cell (2 m).
+
 ## Graphics and performance
+
+- **Battery saving:**
+  - The game draws at most 60 frames a second. On iPads with a 120 Hz screen it used to draw everything twice as often, which costs a lot of battery for no visible gain in a game like this.
+  - The start screen, the pause screen, the big map and the death/busted screens draw 30 frames a second.
+  - In the background nothing is drawn and the sound engine is suspended.
+- **No more flicker:** the automatic resolution used to switch up and down every 90 frames, and each switch happened right after a frame was drawn, which wiped the picture and briefly showed a white-blue background. Now it only changes rarely (at most every 15 s, and after one step down it never goes back up), and only before a frame is drawn.
 
 - **New graphics engine (three.js r159, previously r128):**
   - **Colour and light:** the picture is now colour-managed (textures in sRGB, light calculated physically in linear space) and goes through filmic tone mapping (ACES) with a light colour grade: a little more saturation and warmth, for a sunny, slightly hazy look in the spirit of GTA San Andreas. Sunlight is warm, shade is lit bluish from the sky with a warm bounce from the ground, and every surface is now lit per pixel instead of per corner.

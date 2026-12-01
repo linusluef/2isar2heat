@@ -518,7 +518,7 @@ for(const ev of['gesturestart','gesturechange','gestureend'])document.addEventLi
 document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});
 document.addEventListener('touchmove',e=>{if(e.touches.length>1||!e.target.closest('.scroll'))e.preventDefault()},{passive:false});
 document.addEventListener('contextmenu',e=>e.preventDefault());
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&G&&G.state!=='menu')setPause(true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&G&&G.state!=='menu')setPause(true);try{const A=IH.audio;if(A&&A.AC){if(document.hidden)A.AC.suspend();else A.AC.resume()}}catch(e){}});   // no sound processing in the background
 function fillStats(){const st=IH.stats||{},g=S.G;const el=$('pStats');if(!el)return;el.innerHTML='<span><b>'+g.pkgs.size+'/'+W.packages.length+'</b>Weißwurst-Tüten</span><span><b>'+g.stunts.size+'/'+W.ramps.length+'</b>Stuntsprünge</span><span><b>'+(st.missions||0)+'</b>Aufträge</span><span><b>'+(st.cars||0)+'</b>Autos geklaut</span><span><b>'+(st.kills||0)+'</b>Spieler erwischt</span>'}
 function setPause(p){if(!G||G.state==='menu')return;if(!$('shop').hidden||!$('prop').hidden||mapOpenNow())return;G.paused=p;$('pause').hidden=!p;if(p)fillStats();if(p){inp.fire=false;inp.hb=false;inp.gas=inp.brake=false;pedalPtr.clear();pedalUpdate();toggleChat(false)}}
 $('btnResume').addEventListener('click',()=>setPause(false));
@@ -702,9 +702,13 @@ function menuTick(){
   if(!menuCar||!S.cars.includes(menuCar)||menuCar.dead||menuCar.driver!=='ai'){menuCar=S.activeCars.find(c=>c.driver==='ai'&&!c.cop&&hypot(c.x-IH.cam.target.x,c.y-IH.cam.target.y)<200)||S.cars.find(c=>c.driver==='ai')}
   if(menuCar)IH.cam.target={x:menuCar.x,y:menuCar.y,vx:menuCar.vx,vy:menuCar.vy,a:menuCar.a};
 }
-let last=0,miniT=0;
+let last=0,miniT=0,lastDraw=0;
 function frame(now){
-  let dt=Math.min(0.05,(now-last)/1000);last=now;
+  // battery: at most 60 frames a second (iPads with a 120 Hz screen would otherwise draw everything twice as often),
+  // 30 in menus, the pause screen and the big map, and almost nothing while the app is in the background
+  const gap=document.hidden?500:(G.state!=='play'||G.paused||mapOpenNow())?1000/30:1000/60;
+  if(now-lastDraw<gap-3){requestAnimationFrame(frame);return}lastDraw=now;
+  let dt=Math.min(0.05,(now-last)/1000);last=now;R3.measure=G.state==='play'&&!G.paused&&!mapOpenNow();
   pollGamepad();
   if(!G.paused){const n=dt>0.025?2:1;for(let i=0;i<n;i++)S.update(dt/n)}
   if(G.state==='menu')menuTick();

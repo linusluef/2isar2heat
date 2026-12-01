@@ -2389,7 +2389,11 @@ function updatePigeons(dt,src){
 }
 /* ---------- resolution adaptation ---------- */
 let pr=1,frameAcc=0,frameN=0;
-function adapt(dt){if(dt<=0)return;frameAcc+=dt;frameN++;if(frameN>=90){const avg=frameAcc/frameN;frameAcc=0;frameN=0;if(avg>0.027&&pr>0.8){pr=Math.max(0.8,pr-0.15);renderer.setPixelRatio(pr);R3.resize()}else if(avg<0.0135&&pr<R3.maxPR){pr=Math.min(R3.maxPR,pr+0.1);renderer.setPixelRatio(pr);R3.resize()}}}
+// changes are rare and only ever applied before a frame is drawn: resizing the canvas wipes it, and doing that after drawing showed
+// the bare canvas background for one frame (the regular white-blue flash). Measured only while playing (menus run at a lower frame rate).
+let prPending=0,prT=0,prLast=-99,prDown=0;
+function adapt(dt){if(dt<=0||!R3.measure)return;prT+=dt;frameAcc+=dt;frameN++;if(frameAcc<4)return;const avg=frameAcc/frameN;frameAcc=0;frameN=0;if(prT-prLast<15)return;
+  if(avg>0.026&&pr>0.8){prPending=Math.max(0.8,pr-0.15);prLast=prT;prDown++}else if(avg<0.0185&&pr<R3.maxPR&&!prDown&&prT<90){prPending=Math.min(R3.maxPR,pr+0.1);prLast=prT}}
 
 THREE.ShaderChunk.tonemapping_pars_fragment=THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',
   'vec3 CustomToneMapping( vec3 color ) { vec3 c=ACESFilmicToneMapping( color ); float l=dot(c,vec3(0.2126,0.7152,0.0722)); c=mix(vec3(l),c,1.1); c*=vec3(1.03,1.0,0.955); return clamp(c,0.0,1.0); }');
@@ -2410,6 +2414,7 @@ R3.init=function(canvas){
   ptsN=makePoints(false);ptsA=makePoints(true);
   envUpdate(0);R3.resize();
 };
+R3.sceneRef=()=>scene;
 R3.resize=function(){const w=window.innerWidth,h=window.innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w/h<1?58:w/h<1.4?44:38;camera.updateProjectionMatrix();const s=h*renderer.getPixelRatio()/2/Math.tan(camera.fov*Math.PI/360);ptsN.material.uniforms.scale.value=s;ptsA.material.uniforms.scale.value=s};
 let envT=0;
 let frameNo=0;const fogBase=[230,600];
@@ -2418,6 +2423,7 @@ R3.frame=function(dt){
   updateCamera(dt);updateChunks();syncCars();syncPeds();syncParticles();syncSkids();syncDecals();syncGrenades();updateLights(dt);updateMarkers(dt);updateRain();
   frameNo++;if(renderer.shadowMap.enabled){renderer.shadowMap.autoUpdate=true}
   if(scene.fog){scene.fog.near=fogBase[0]+camAlt*1.4;scene.fog.far=fogBase[1]+camAlt*2.6}
+  if(prPending){pr=prPending;prPending=0;renderer.setPixelRatio(pr);R3.resize()}
   renderer.render(scene,camera);adapt(dt);
 };
 R3.prewarm=function(){updateCamera(0);updateChunks(true)};
