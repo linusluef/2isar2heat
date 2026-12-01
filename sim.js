@@ -1170,7 +1170,7 @@ function aiDrive(c,dt){
   if(c.hornT>0){c.hornT-=dt;if(c.hornT<=0.05&&Math.random()<0.5)sfx('honk',0.4,c.x,c.y,c.id)}
   // impatient drivers: honk when stuck behind something (a green light, a parked player, a pedestrian), now and then for no reason
   c.honkCD=(c.honkCD===undefined?rand(4,20):c.honkCD)-dt;
-  if(c.honkCD<=0){const blockedLong=c.wait>2.6&&lim<9&&!(st.stopD!==null&&st.stopD<lim+2)&&!sv&&!c.yld;if(blockedLong||Math.random()<dt/70){sfx('honk',blockedLong?0.5:0.3,c.x,c.y,c.id);c.honkCD=blockedLong?rand(3,7):rand(25,60)}else if(c.honkCD<-1)c.honkCD=0}
+  if(c.honkCD<=0){const blockedLong=c.wait>5&&lim<9&&!(st.stopD!==null&&st.stopD<lim+2)&&!sv&&!c.yld;if((blockedLong&&Math.random()<0.5)||Math.random()<dt/500){sfx('honk',blockedLong?0.45:0.28,c.x,c.y,c.id);c.honkCD=blockedLong?rand(8,16):rand(60,120)}else if(blockedLong)c.honkCD=rand(4,8);else if(c.honkCD<-1)c.honkCD=0}
 }
 // chase speed by wanted level (share of the patrol car's top speed): low levels are easier to outrun
 const CHASE=[0.8,0.82,0.88,0.94,1,1];

@@ -398,6 +398,12 @@ These work in the global lobby with other players, and alone (offline or nobody 
 - **Traffic:** the three nearest moving cars have their own engine sound, panned left or right. Drivers honk when they are stuck behind you or a pedestrian, and now and then for no reason. Every car has its own horn.
 - **Footsteps:** your steps follow your walking rhythm and sound different on pavement, grass and in water, wetter in the rain. You also hear people walking close by.
 - **Ambience:** birds by day and crickets at night near parks, and a quiet city hum that grows with the traffic around you.
+- **More natural, less tiring sound:**
+  - **Gearbox like a real automatic:** gentle driving shifts up early and keeps the revs low. Only full throttle revs the engine out, and flooring it at low revs kicks down a gear. The top gear is an overdrive for relaxed cruising. In gear, the revs follow the speed directly.
+  - **Engines:** darker and fuller instead of whiny. The Supersportwagen no longer screams: its V10 now has body from the lower orders and only a little rasp on top. Red lines are realistic, and each engine has a slight pulse once per revolution, as real cylinders never fire perfectly evenly. Idling is quieter.
+  - **Sirens:** the German Martinshorn on 440 and 585 Hz, gliding softly between the two tones, through the narrow band of a horn speaker. They are quieter, the farther of two sirens steps back behind the nearer one, and your own siren sounds muffled from inside the car.
+  - **Horns:** drivers honk much less often, only after being stuck for a while, and hardly ever for no reason.
+  - **Tyre squeal:** a narrow, slowly wavering band instead of a tone that jumps every frame. Warning and phone beeps are rounder.
 
 ## Graphics and performance
 

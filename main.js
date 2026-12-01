@@ -32,7 +32,7 @@ function initAudio(){
     sirOsc=AC.createOscillator();sirOsc.type='triangle';sirGain=AC.createGain();sirGain.gain.value=0;sirOsc.connect(sirGain);sirGain.connect(master);sirOsc.start();
     const sk=AC.createBufferSource();sk.buffer=noiseBuf;sk.loop=true;const skf=AC.createBiquadFilter();skf.type='bandpass';skf.frequency.value=1800;skf.Q.value=3;skidG=AC.createGain();skidG.gain.value=0;sk.connect(skf);skf.connect(skidG);skidG.connect(master);sk.start();
     // tyre squeal: a wavering tone on top of the scrub noise
-    sqO=AC.createOscillator();sqO.type='triangle';sqO.frequency.value=1150;const sqF=AC.createBiquadFilter();sqF.type='bandpass';sqF.frequency.value=1250;sqF.Q.value=4;sqG=AC.createGain();sqG.gain.value=0;sqO.connect(sqF);sqF.connect(sqG);sqG.connect(master);sqO.start();
+    sqO=AC.createOscillator();sqO.type='sine';sqO.frequency.value=1150;const sqF=AC.createBiquadFilter();sqF.type='bandpass';sqF.frequency.value=1250;sqF.Q.value=4;sqG=AC.createGain();sqG.gain.value=0;sqO.connect(sqF);sqF.connect(sqG);sqG.connect(master);sqO.start();
     const hr=AC.createBufferSource();hr.buffer=noiseBuf;hr.loop=true;const hf=AC.createBiquadFilter();hf.type='lowpass';hf.frequency.value=260;heliG=AC.createGain();heliG.gain.value=0;const lfo=AC.createOscillator();lfo.frequency.value=13;const lfoG=AC.createGain();lfoG.gain.value=0;lfo.connect(lfoG);lfoG.connect(heliG.gain);heliLfo=lfoG;hr.connect(hf);hf.connect(heliG);heliG.connect(master);hr.start();lfo.start();
     initAudio2();
     const rn=AC.createBufferSource();rn.buffer=noiseBuf;rn.loop=true;const rf=AC.createBiquadFilter();rf.type='highpass';rf.frequency.value=900;const rf2=AC.createBiquadFilter();rf2.type='lowpass';rf2.frequency.value=5200;rainG=AC.createGain();rainG.gain.value=0;rn.connect(rf);rf.connect(rf2);rf2.connect(rainG);rainG.connect(master);rn.start();
@@ -55,15 +55,15 @@ function sfx(k,v,x,y,a){
     case'horn':carHorn(415,523,0.42,0.11*vol);break;
     case'win':[523,659,784,1046].forEach((f,i)=>tone(f,0,0.16,'square',0.1*vol,i*0.09));break;
     case'fail':[392,330,262].forEach((f,i)=>tone(f,0,0.22,'sawtooth',0.08*vol,i*0.14));break;
-    case'ring':tone(1200,0,0.06,'square',0.05*vol);tone(1200,0,0.06,'square',0.05*vol,0.1);break;
+    case'ring':tone(1200,0,0.06,'triangle',0.045*vol);tone(1200,0,0.06,'triangle',0.045*vol,0.1);break;
     case'splash':noise(0.6,'lowpass',900,0.6*vol);break;
     case'door':noise(0.05,'lowpass',500,0.35*vol);tone(140,90,0.06,'sine',0.18*vol);noise(0.03,'bandpass',2400,0.08*vol,3);break;
     case'nitro':noise(0.8,'bandpass',900,0.6*vol,1.2);tone(200,600,0.6,'sawtooth',0.06*vol);break;
-    case'beep':tone(1500,0,0.05,'square',0.06*vol);break;
+    case'beep':tone(1500,0,0.05,'sine',0.05*vol);break;
     case'throw':noise(0.12,'highpass',2000,0.2*vol);break;
     case'chat':tone(880,1180,0.09,'sine',0.08*vol);break;
     case'gewehr':crack(vol*1.15,1.3);noise(0.5,'lowpass',700,0.5*vol);break;
-    case'alarm':tone(980,0,0.2,'square',0.06*vol);tone(740,0,0.2,'square',0.06*vol,0.22);break;
+    case'alarm':tone(980,0,0.2,'triangle',0.05*vol);tone(740,0,0.2,'triangle',0.05*vol,0.22);break;
     case'honk':{const H=[[349,440],[415,523],[311,392],[466,587],[370,466]][(a|0)%5];const n=((a|0)%3===0)?2:1;const len=0.18+((a|0)%4)*0.07;
       for(let i=0;i<n;i++)carHorn(H[0],H[1],len,0.05*vol,i*(len+0.08),x,y);break}
     case'liftoff':noise(1.4,'lowpass',500,0.35*vol);break;
@@ -71,7 +71,7 @@ function sfx(k,v,x,y,a){
     case'start':{// starter motor, then the engine catches
       for(let i=0;i<5;i++)tone(55,48,0.09,'sawtooth',0.07*vol,i*0.11);noise(0.5,'lowpass',300,0.12*vol);tone(40,75,0.35,'sawtooth',0.1*vol,0.55);break}
     case'spool':tone(400,3200,2.2,'sine',0.025*vol);noise(2.2,'lowpass',700,0.12*vol);break;
-    case'stall':tone(880,0,0.12,'square',0.05*vol);tone(880,0,0.12,'square',0.05*vol,0.18);break;
+    case'stall':tone(880,0,0.12,'sine',0.05*vol);tone(880,0,0.12,'sine',0.05*vol,0.18);break;
   }
 }
 let skidV=0,heliG=null,heliLfo=null;
@@ -92,37 +92,40 @@ function panOf(x,y){const t=IH.cam.target||{x:0,y:0},yaw=IH.cam.yaw||0;return cl
 /* ---------- engines: rpm from speed through a gearbox, a firing frequency from the cylinders, harmonics per engine type ---------- */
 const WAVES={};
 function wave(h){const re=new Float32Array(h.length+1),im=new Float32Array(h.length+1);h.forEach((a,i)=>{im[i+1]=a*(i%2?0.85:1)});return AC.createPeriodicWave(re,im)}
-function buildWaves(){WAVES.p=wave([1,0.72,0.5,0.38,0.3,0.22,0.17,0.13,0.1,0.08,0.06]);WAVES.s=wave([1,0.85,0.66,0.6,0.52,0.45,0.4,0.34,0.3,0.26,0.22,0.2,0.17,0.15]);
+function buildWaves(){WAVES.p=wave([1,0.62,0.4,0.27,0.18,0.12,0.08,0.05,0.03]);WAVES.s=wave([1,0.75,0.56,0.42,0.32,0.25,0.18,0.13,0.09,0.06]);
   WAVES.d=wave([1,0.95,0.45,0.32,0.18,0.12,0.08,0.05]);WAVES.D=wave([1,1.1,0.7,0.45,0.3,0.18,0.12,0.08]);WAVES.b=wave([1,0.45,0.65,0.4,0.48,0.32,0.38,0.26,0.3,0.22,0.24,0.18]);
-  WAVES.horn=wave([0.5,1,0.85,0.7,0.55,0.4,0.3,0.22,0.16,0.12]);WAVES.siren=wave([1,0.15,0.55,0.1,0.3,0.06,0.18,0.04,0.1])}
-const ENG={kompakt:{c:4,i:850,r:6200,k:'p'},limousine:{c:6,i:700,r:6000,k:'p'},taxi:{c:4,i:780,r:4600,k:'d'},polizei:{c:6,i:750,r:6200,k:'p'},sport:{c:6,i:950,r:7300,k:'s'},super:{c:10,i:1050,r:8600,k:'s'},
+  WAVES.horn=wave([0.5,1,0.85,0.7,0.55,0.4,0.3,0.22,0.16,0.12]);WAVES.siren=wave([1,0.45,0.52,0.26,0.26,0.12,0.11,0.05,0.04])}
+const ENG={kompakt:{c:4,i:850,r:6200,k:'p'},limousine:{c:6,i:700,r:6000,k:'p'},taxi:{c:4,i:780,r:4600,k:'d'},polizei:{c:6,i:750,r:6200,k:'p'},sport:{c:6,i:900,r:7000,k:'s'},super:{c:10,i:950,r:8000,k:'s'},
   suv:{c:6,i:700,r:5200,k:'d'},polsuv:{c:6,i:700,r:5400,k:'d'},transporter:{c:4,i:760,r:4300,k:'d'},krankenwagen:{c:4,i:760,r:4300,k:'d'},bus:{c:6,i:600,r:2500,k:'D'},bierlaster:{c:6,i:600,r:2400,k:'D'},
-  feuerwehr:{c:6,i:620,r:2600,k:'D'},miltruck:{c:6,i:620,r:2600,k:'D'},motorrad:{c:2,i:1250,r:10500,k:'b'},panzer:{c:12,i:650,r:2900,k:'D'}};
-const GEARS=[0.18,0.33,0.5,0.67,0.84,1.02];
+  feuerwehr:{c:6,i:620,r:2600,k:'D'},miltruck:{c:6,i:620,r:2600,k:'D'},motorrad:{c:2,i:1200,r:9500,k:'b'},panzer:{c:12,i:650,r:2900,k:'D'}};
+const GEARS=[0.17,0.3,0.44,0.59,0.75,0.95,1.2];   // the top gear is an overdrive: relaxed revs when cruising fast
 // rpm and load for a car (gear kept per car with hysteresis; a short dip on every upshift)
 const engState=new WeakMap();
-function engineRpm(c,dt){const e=ENG[c.type]||ENG.kompakt;let st=engState.get(c);if(!st)engState.set(c,st={g:0,rpm:e.i,shift:0,load:0});
+function engineRpm(c,dt){const e=ENG[c.type]||ENG.kompakt;let st=engState.get(c);if(!st)engState.set(c,st={g:0,rpm:e.i,shift:0,load:0,ls:0,sc:0});
   const vmax=Math.max(8,(c.t.max||30)*(c.up&&c.up.eng?1.15:1)),sp=Math.abs(c.vf||0),gas=clamp(Math.abs(c.gas||0),0,1);
-  const top=k=>GEARS[k]*vmax;if(st.g<GEARS.length-1&&sp>top(st.g)*0.94){st.g++;st.shift=0.16}else if(st.g>0&&sp<top(st.g-1)*0.62)st.g--;
-  const frac=clamp(sp/top(st.g),0,1.05),want=e.i+(e.r-e.i)*(st.g===0?Math.max(frac,gas*0.25):frac)+(sp<0.5?gas*(e.r-e.i)*0.35:0);
-  st.rpm+=(want-st.rpm)*Math.min(1,dt*(st.shift>0?14:7));st.shift=Math.max(0,st.shift-dt);st.load+=(((c.gas||0)>0.05?gas:0)-st.load)*Math.min(1,dt*6);
-  return{f0:st.rpm/60*e.c/2,load:st.shift>0?0.1:st.load,rpmK:(st.rpm-e.i)/(e.r-e.i),k:e.k}}
+  st.ls+=(gas-st.ls)*Math.min(1,dt*(gas>st.ls?1.6:0.8));st.sc=Math.max(0,st.sc-dt);
+  const top=k=>GEARS[k]*vmax,upF=0.32+0.56*st.ls,dnF=0.2+0.4*st.ls;
+  if(st.sc<=0){if(st.g<GEARS.length-1&&sp>top(st.g)*upF){st.g++;st.shift=0.16;st.sc=0.7}else if(st.g>0&&sp<top(st.g-1)*dnF){st.g--;st.sc=0.5}}
+  const frac=clamp(sp/top(st.g),0,1.05),want=st.g===0?e.i+(e.r-e.i)*Math.max(frac,gas*0.25)+(sp<0.5?gas*(e.r-e.i)*0.3:0):Math.max(e.i*1.05,e.r*frac);   // in gear the revs are simply proportional to the speed
+  st.rpm+=(want-st.rpm)*Math.min(1,dt*(st.shift>0?14:6));st.shift=Math.max(0,st.shift-dt);st.load+=(((c.gas||0)>0.05?gas:0)-st.load)*Math.min(1,dt*6);
+  return{f0:st.rpm/60*e.c/2,cr:st.rpm/60,load:st.shift>0?0.1:st.load,rpmK:clamp((st.rpm-e.i)/(e.r-e.i),0,1),k:e.k}}
 function makeEngVoice(){const v={};v.a=AC.createOscillator();v.b=AC.createOscillator();v.a.setPeriodicWave(WAVES.p);v.b.setPeriodicWave(WAVES.p);v.k='p';
   v.f=AC.createBiquadFilter();v.f.type='lowpass';v.f.Q.value=0.9;v.bg=AC.createGain();v.bg.gain.value=0.25;v.g=AC.createGain();v.g.gain.value=0;
   v.a.connect(v.f);v.b.connect(v.bg);v.bg.connect(v.f);v.f.connect(v.g);
   // exhaust hiss and (for diesels) the clatter: noise pulsed at the firing frequency
   const ns=AC.createBufferSource();ns.buffer=noiseBuf;ns.loop=true;ns.start(0,Math.random());v.hf=AC.createBiquadFilter();v.hf.type='bandpass';v.hf.frequency.value=1200;v.hf.Q.value=0.6;v.hg=AC.createGain();v.hg.gain.value=0;ns.connect(v.hf);v.hf.connect(v.hg);v.hg.connect(v.g);
   v.cl=AC.createGain();v.cl.gain.value=0;const chp=AC.createBiquadFilter();chp.type='highpass';chp.frequency.value=2200;ns.connect(chp);chp.connect(v.cl);v.clm=AC.createGain();v.clm.gain.value=0;v.a.connect(v.clm);v.clm.connect(v.cl.gain);v.cl.connect(v.g);
+  v.am=AC.createOscillator();v.am.type='sine';v.am.frequency.value=12;v.amg=AC.createGain();v.amg.gain.value=0;v.am.connect(v.amg);v.amg.connect(v.g.gain);v.am.start();
   v.out=v.g;if(AC.createStereoPanner){v.pn=AC.createStereoPanner();v.g.connect(v.pn);v.out=v.pn}v.out.connect(master);v.a.start();v.b.start();return v}
 function setEngVoice(v,e,vol,pan,doppler,dist){const t=AC.currentTime;if(v.k!==e.k){v.a.setPeriodicWave(WAVES[e.k]);v.b.setPeriodicWave(WAVES[e.k]);v.k=e.k}
   const f=Math.max(12,e.f0*(doppler||1));v.a.frequency.setTargetAtTime(f,t,0.03);v.b.frequency.setTargetAtTime(f*0.5,t,0.03);
-  const air=dist?clamp(1-dist/90,0.25,1):1;v.f.frequency.setTargetAtTime(Math.min(9000,(f*(3+e.load*7+e.rpmK*3)+250)*air),t,0.05);
-  v.bg.gain.setTargetAtTime(e.k==='s'||e.k==='D'?0.38:e.k==='b'?0.15:0.25,t,0.1);
-  v.hg.gain.setTargetAtTime((0.08+e.load*0.5)*(0.3+e.rpmK)*(e.k==='s'?1.4:1)*0.18,t,0.06);v.hf.frequency.setTargetAtTime(700+e.rpmK*1800,t,0.1);
+  const air=dist?clamp(1-dist/90,0.25,1):1,cap=e.k==='s'?5200:e.k==='b'?4000:e.k==='p'?3400:2500;v.f.frequency.setTargetAtTime(Math.min(cap,(f*(e.k==='s'?2.8+e.load*4.2+e.rpmK*1.6:1.9+e.load*2.8+e.rpmK*1.2)+220))*air,t,0.06);
+  v.bg.gain.setTargetAtTime(e.k==='s'?0.5:e.k==='D'?0.38:e.k==='b'?0.18:0.28,t,0.1);
+  v.hg.gain.setTargetAtTime((0.06+e.load*0.4)*(0.3+e.rpmK)*(e.k==='s'?0.22:0.15),t,0.06);v.hf.frequency.setTargetAtTime(500+e.rpmK*1100,t,0.1);
   const dz=e.k==='d'||e.k==='D';v.clm.gain.setTargetAtTime(dz?0.5:0,t,0.1);v.cl.gain.setTargetAtTime(0,t,0.1);
-  v.g.gain.setTargetAtTime(vol*(0.55+0.45*e.load)*(0.7+0.3*e.rpmK),t,0.06);if(v.pn)v.pn.pan.setTargetAtTime(pan||0,t,0.08)}
+  const lv=vol*(0.42+0.58*e.load)*(0.78+0.22*e.rpmK);v.g.gain.setTargetAtTime(lv,t,0.06);v.am.frequency.setTargetAtTime(Math.max(6,(e.cr||e.f0*0.4)*(doppler||1)),t,0.05);v.amg.gain.setTargetAtTime(lv*(e.k==='b'?0.28:e.k==='D'||e.k==='d'?0.2:0.14)*(1-0.5*e.rpmK),t,0.08);if(v.pn)v.pn.pan.setTargetAtTime(pan||0,t,0.08)}
 /* ---------- the German two-tone siren (Martinshorn): a' and d'', a positional voice for the two nearest sirens ---------- */
-function makeSirVoice(){const v={};v.o=AC.createOscillator();v.o.setPeriodicWave(WAVES.siren);v.f=AC.createBiquadFilter();v.f.type='peaking';v.f.frequency.value=1600;v.f.gain.value=6;v.lp=AC.createBiquadFilter();v.lp.type='lowpass';v.lp.frequency.value=5000;
+function makeSirVoice(){const v={};v.o=AC.createOscillator();v.o.setPeriodicWave(WAVES.siren);v.f=AC.createBiquadFilter();v.f.type='peaking';v.f.frequency.value=1250;v.f.gain.value=4;v.f.Q.value=0.8;v.lp=AC.createBiquadFilter();v.lp.type='lowpass';v.lp.frequency.value=3000;v.lp.Q.value=0.5;
   v.g=AC.createGain();v.g.gain.value=0;v.o.connect(v.f);v.f.connect(v.lp);v.lp.connect(v.g);v.out=v.g;if(AC.createStereoPanner){v.pn=AC.createStereoPanner();v.g.connect(v.pn);v.out=v.pn}v.out.connect(fxBus||master);v.o.start();return v}
 /* ---------- voices: screams and shouts. A short sung vowel through vocal formants for screams; system speech for words ---------- */
 function scream(x,y,female,kind){if(!AC)return;const vol=distVol(x,y)*0.5;if(vol<0.03)return;const t=AC.currentTime;const base=(female?420:230)*(0.9+Math.random()*0.25);const dur=kind==='pain'?0.28:kind==='die'?0.9:0.55+Math.random()*0.4;
@@ -203,7 +206,7 @@ function audioTick2(dt){
   if(c&&c!==X.lastCar){X.lastCar=c;if(play)sfx(c.t.plane?(c.type==='cessna'?'start':'spool'):'start',c.t.plane?0.9:0.7)}else if(!c)X.lastCar=null;
   engGain.gain.setTargetAtTime(0,t,0.1);X.eng2G.gain.setTargetAtTime(0,t,0.1);
   if(!X.me)X.me=makeEngVoice();
-  if(play&&c&&!plane&&!c.dead){const e=engineRpm(c,dt);setEngVoice(X.me,e,(bike?0.13:c.t.tank?0.18:0.12),0,1,0)}else X.me.g.gain.setTargetAtTime(0,t,0.1);
+  if(play&&c&&!plane&&!c.dead){const e=engineRpm(c,dt);setEngVoice(X.me,e,(bike?0.12:c.t.tank?0.17:0.1),0,1,0)}else X.me.g.gain.setTargetAtTime(0,t,0.1);
   let pG=0,wG=0,rG=0,windG=0;
   if(plane){const thr=c.thr||0,sp=Math.max(0,c.spd||0),T=c.t.plane,kind=c.type;const air=!!c.air;
     if(kind==='kampfheli'){const bpf=17+thr*5+sp*0.04;X.prop.frequency.setTargetAtTime(bpf,t,0.3);X.prop2.frequency.setTargetAtTime(bpf/2,t,0.3);X.propF.frequency.setTargetAtTime(260+thr*240,t,0.3);pG=0.015+thr*0.075;X.whine.frequency.setTargetAtTime(3300+thr*700,t,0.6);wG=0.002+thr*0.004;rG=0.006+thr*0.012}
@@ -250,9 +253,9 @@ function audioTick(){
     const me=P&&P.inCar,lv=me?{x:me.vx||0,y:me.vy||0}:{x:0,y:0};
     if(X.sv)for(let i=0;i<2;i++){const v=X.sv[i],k=L[i];if(!k||G.paused||G.state==='menu'||k._sd>140){v.g.gain.setTargetAtTime(0,t,0.1);continue}
       const ph=((G.time+(typeof k.id==='number'?k.id*0.37:i*0.9))%2.6)<1.3,dx=k.x-lis.x,dy=k.y-lis.y,dd=Math.max(1,k._sd),vr=((k.vx||0)-lv.x)*dx/dd+((k.vy||0)-lv.y)*dy/dd,dop=clamp(343/(343+vr),0.85,1.2);
-      v.o.frequency.setTargetAtTime((ph?440:587)*dop*(k.type==='feuerwehr'?0.92:1),t,0.015);const q=clamp(1-k._sd/140,0,1);v.g.gain.setTargetAtTime((k===me?0.07:0.11)*q*q,t,0.08);v.lp.frequency.setTargetAtTime(1800+q*4200,t,0.2);
+      v.o.frequency.setTargetAtTime((ph?440:585)*dop*(k.type==='feuerwehr'?0.94:1),t,0.035);const q=clamp(1-k._sd/140,0,1),near=Math.min(1,14/(k._sd+6));v.g.gain.setTargetAtTime((k===me?0.032:0.072*(i?0.55:1))*near*q,t,0.1);v.lp.frequency.setTargetAtTime(k===me?1600:1100+q*q*2600,t,0.2);
       if(v.pn)v.pn.pan.setTargetAtTime(k===me?0:clamp((dx*cy+dy*sy)/25,-0.85,0.85),t,0.1)}}
-  skidV*=0.85;skidG.gain.setTargetAtTime(G.paused?0:skidV*0.07,t,0.05);if(sqG){sqG.gain.setTargetAtTime(G.paused?0:skidV*skidV*0.035,t,0.05);sqO.frequency.setTargetAtTime(1050+Math.random()*260+skidV*150,t,0.03)}
+  skidV*=0.85;skidG.gain.setTargetAtTime(G.paused?0:skidV*0.07,t,0.05);if(sqG){sqG.gain.setTargetAtTime(G.paused?0:skidV*skidV*0.016,t,0.08);X.sqPh=(X.sqPh||0)+0.07;sqO.frequency.setTargetAtTime(980+Math.sin(X.sqPh)*60+Math.sin(X.sqPh*0.37)*40+skidV*90,t,0.15)}
   try{voicesTick(adt)}catch(e){}
   rainG.gain.setTargetAtTime((IH.env?IH.env.rain:0)*0.05,t,0.4);
   if(heliG){const h=S.heli;const v=(h&&h.on&&!G.paused&&G.state!=='menu')?clamp(1-hypot(h.x-IH.cam.target.x,h.y-IH.cam.target.y)/240,0,1)*0.35:0;heliG.gain.setTargetAtTime(v,t,0.3);heliLfo.gain.setTargetAtTime(v*0.9,t,0.3)}
