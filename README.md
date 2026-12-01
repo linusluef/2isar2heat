@@ -497,6 +497,7 @@ These work in the global lobby with other players, and alone (offline or nobody 
 ## Controls
 
 - **Joystick:** the ring appears exactly where your finger lands, and that spot is neutral, so touching never jerks the player in any direction. Near the screen edge the ring stays fully on screen. At rest the ring is no longer cut off at the bottom.
+- **Updates arrive right away:** the game always fetches the newest files from the server instead of an old copy in the browser cache. When an update is detected, the start screen reloads once by itself. The version number is shown below the start buttons.
 
 | | Touch | Controller | Keyboard |
 |---|---|---|---|

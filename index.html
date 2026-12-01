@@ -100,7 +100,7 @@ button:focus-visible{outline:3px solid var(--signal);outline-offset:3px}
 #lookA{left:46%;right:calc(env(safe-area-inset-right,0px) + clamp(118px,14vw,168px) + 32px);top:calc(env(safe-area-inset-top,0px) + 60px);bottom:0}
 #lookB{right:0;width:calc(env(safe-area-inset-right,0px) + clamp(118px,14vw,168px) + 32px);top:calc(env(safe-area-inset-top,0px) + 340px);bottom:0}
 .lookzone[hidden]{display:none}
-#joy{position:absolute;width:calc(150px*var(--ui));height:calc(150px*var(--ui));margin:calc(-75px*var(--ui)) 0 0 calc(-75px*var(--ui));border-radius:50%;border:2px solid var(--line);background:radial-gradient(circle,rgba(14,16,19,.12),rgba(14,16,19,.45));opacity:.6;transition:opacity .15s}
+#joy{position:absolute;box-sizing:border-box;width:calc(150px*var(--ui));height:calc(150px*var(--ui));margin:calc(-75px*var(--ui)) 0 0 calc(-75px*var(--ui));border-radius:50%;border:2px solid var(--line);background:radial-gradient(circle,rgba(14,16,19,.12),rgba(14,16,19,.45));opacity:.6;transition:opacity .15s}
 #joy.on{opacity:1}
 #knob{position:absolute;left:50%;top:50%;width:calc(62px*var(--ui));height:calc(62px*var(--ui));margin:calc(-31px*var(--ui)) 0 0 calc(-31px*var(--ui));border-radius:50%;background:rgba(241,237,226,.88);box-shadow:0 3px 10px rgba(0,0,0,.5),inset 0 -4px 0 rgba(0,0,0,.15)}
 .cluster{position:absolute;right:calc(env(safe-area-inset-right,0px) + 18px);bottom:calc(env(safe-area-inset-bottom,0px) + 18px);width:330px;height:256px;pointer-events:none;transform:scale(var(--ui));transform-origin:right bottom}
@@ -375,6 +375,7 @@ body.cutscene #banner,body.cutscene #toast,body.cutscene #mission,body.cutscene 
     <div class="who"><label for="pname">Name</label><input id="pname" type="text" maxlength="16" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></div>
     <div class="seg" role="group" aria-label="Modus"><span>Modus</span><button type="button" data-set="online" data-val="false">Solo</button><button type="button" data-set="online" data-val="true">Online · globale Lobby</button></div>
     <div class="row"><button id="btnCont" class="cta" type="button" hidden>Weiterspielen</button><button id="btnNew" class="cta" type="button" disabled>Neues Spiel</button><span id="loading">Stadt wird gebaut …</span></div>
+    <div id="ver" style="opacity:.45;font-size:12px;margin-top:6px">Version 38</div>
     <div class="acct" id="acct">
       <div id="acctOut" hidden>
         <div class="who"><label for="aName">Konto</label><input id="aName" type="text" maxlength="40" placeholder="Name oder E-Mail" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false"></div>

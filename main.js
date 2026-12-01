@@ -751,6 +751,10 @@ async function boot(){
 // install hint for iPad/iPhone Safari (real full screen comes from "Add to Home Screen")
 const iOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 // phones/tablets: the game only boots when started from the home screen (install.js shows the install screen)
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:'){
+  // when an update has been uploaded, the new service worker takes over and the start screen reloads once, so the new files are used straight away
+  const hadSW=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadSW||reloaded||(G&&G.state==='play'))return;reloaded=true;location.reload()});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update&&r.update()).catch(()=>{})}
 if(!(window.IH_GATE&&IH_GATE.blocked))setTimeout(boot,60);
 })();
