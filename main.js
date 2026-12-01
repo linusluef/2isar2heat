@@ -448,8 +448,10 @@ let joyId=null,joyX=0,joyY=0;
 function uiScale(){const u=IH.settings.ui;const base=clamp(Math.min(innerWidth,innerHeight)/760,0.85,1.2);return base*(u==='klein'?0.85:u==='gross'?1.18:1)}
 function applyUI(){const s=uiScale();document.documentElement.style.setProperty('--ui',s.toFixed(3))}
 function joyR(){return 62*uiScale()}
-function joyRest(){const r=zone.getBoundingClientRect();const s=uiScale();joyX=r.left+Math.max(115,Math.min(170,innerWidth*0.12))*s;joyY=r.bottom-Math.max(120,Math.min(175,innerHeight*0.2))*s;joy.style.left=joyX+'px';joy.style.top=joyY+'px';knob.style.transform='translate(0,0)'}
-zone.addEventListener('pointerdown',e=>{if(joyId!==null)return;e.preventDefault();initAudio();joyId=e.pointerId;try{zone.setPointerCapture(e.pointerId)}catch(_){}const m=85*uiScale();joyX=clamp(e.clientX,m,innerWidth-m);joyY=clamp(e.clientY,m,innerHeight-m);joy.style.left=joyX+'px';joy.style.top=joyY+'px';joy.classList.add('on');joyMove(e)});
+// the ring is positioned inside the joystick zone (which starts below the top HUD), so screen coordinates are converted to zone coordinates
+let ringX=0,ringY=0;function placeRing(x,y){const r=zone.getBoundingClientRect();ringX=x;ringY=y;joy.style.left=(x-r.left)+'px';joy.style.top=(y-r.top)+'px'}
+function joyRest(){const r=zone.getBoundingClientRect();const s=uiScale();joyX=r.left+Math.max(115,Math.min(170,innerWidth*0.12))*s;joyY=r.bottom-Math.max(120,Math.min(175,innerHeight*0.2))*s;placeRing(joyX,joyY);knob.style.transform='translate(0,0)'}
+zone.addEventListener('pointerdown',e=>{if(joyId!==null)return;e.preventDefault();initAudio();joyId=e.pointerId;try{zone.setPointerCapture(e.pointerId)}catch(_){}const m=85*uiScale(),r=zone.getBoundingClientRect();joyX=e.clientX;joyY=e.clientY;placeRing(clamp(e.clientX,r.left+m,r.right-m),clamp(e.clientY,r.top+m,r.bottom-m));joy.classList.add('on');joyMove(e)});   // where the finger lands is neutral; near an edge only the ring is kept on screen
 zone.addEventListener('pointermove',e=>{if(e.pointerId===joyId){e.preventDefault();joyMove(e)}});
 const joyEnd=e=>{if(e.pointerId!==joyId)return;joyId=null;inp.mx=inp.my=inp.mm=0;joy.classList.remove('on');joyRest()};
 zone.addEventListener('pointerup',joyEnd);zone.addEventListener('pointercancel',joyEnd);zone.addEventListener('lostpointercapture',joyEnd);
@@ -467,7 +469,7 @@ for(const el of[$('lookA'),$('lookB')]){
     c.lookP=clamp((c.lookP||0)+dy*k*0.6,-0.3,0.6);c.lookHold=1.6});
   const end=e=>{lookPtr.delete(e.pointerId);pinchD=null};el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);el.addEventListener('lostpointercapture',end)}
 $('nextJob').addEventListener('pointerdown',e=>{if(e.target.closest('#storyBtn')){e.preventDefault();e.stopPropagation();if(IH.story)IH.story.toggleNav()}});
-function joyMove(e){const dx=e.clientX-joyX,dy=e.clientY-joyY,d=hypot(dx,dy),Rr=joyR();const k=d>Rr?Rr/d:1;knob.style.transform='translate('+dx*k+'px,'+dy*k+'px)';let m=Math.min(1,d/Rr);if(m<0.1)m=0;inp.mm=m;inp.mx=dx/(d||1)*m;inp.my=dy/(d||1)*m}
+function joyMove(e){const dx=e.clientX-joyX,dy=e.clientY-joyY,d=hypot(dx,dy),Rr=joyR();const k=d>Rr?Rr/d:1;{let vx=dx*k+joyX-ringX,vy=dy*k+joyY-ringY;const vd=hypot(vx,vy);if(vd>Rr){vx*=Rr/vd;vy*=Rr/vd}knob.style.transform='translate('+vx+'px,'+vy+'px)'}let m=Math.min(1,d/Rr);if(m<0.1)m=0;inp.mm=m;inp.mx=dx/(d||1)*m;inp.my=dy/(d||1)*m}
 function bindPad(id,down,up){const el=$(id);el.addEventListener('pointerdown',e=>{e.preventDefault();try{el.setPointerCapture(e.pointerId)}catch(_){}el.classList.add('down');initAudio();down()});const end=()=>{el.classList.remove('down');up&&up()};el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);el.addEventListener('lostpointercapture',end)}
 // pedals: one touch area, the finger can slide between gas and brake
 const pedals=$('pedals'),pGas=$('pGas'),pBrake=$('pBrake');const pedalPtr=new Map();

@@ -496,6 +496,8 @@ These work in the global lobby with other players, and alone (offline or nobody 
 
 ## Controls
 
+- **Joystick:** the ring appears exactly where your finger lands, and that spot is neutral, so touching never jerks the player in any direction. Near the screen edge the ring stays fully on screen. At rest the ring is no longer cut off at the bottom.
+
 | | Touch | Controller | Keyboard |
 |---|---|---|---|
 | Steer / walk | Joystick (left) | Left stick | WASD / arrow keys |
