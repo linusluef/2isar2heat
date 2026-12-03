@@ -38,6 +38,12 @@ const CT={
   jet:{len:38,wid:4.2,ht:11.5,max:185,acc:12,turn:1,hp:420,mass:25,name:'Passagierjet',plane:{cls:'narrow',vr:48,max:185,acc:15,climb:14,turn:0.34,gturn:0.36}},
   privatjet:{len:15,wid:2.4,ht:4.4,max:150,acc:14,turn:1,hp:240,mass:6,name:'Privatjet',plane:{cls:'bizjet',vr:38,max:150,acc:17,climb:16,turn:0.58,gturn:0.85}},
   kampfjet:{len:15.5,wid:3,ht:4.6,max:250,acc:26,turn:1,hp:320,mass:9,name:'Kampfjet',plane:{cls:'fighter',vr:52,max:250,acc:30,climb:34,turn:1.05,gturn:0.8,armed:true,gun:true}},
+  // boats on the Tegernsee (from the boat hire in Tegernsee and Rottach); the passenger ship runs between the landing stages
+  ruderboot:{len:4.3,wid:1.45,ht:0.8,max:4.2,acc:1.6,turn:1.15,hp:60,mass:0.35,name:'Ruderboot',boat:{bob:1.3}},
+  elektroboot:{len:5.4,wid:2.0,ht:1.5,max:8.5,acc:2.6,turn:1.05,hp:90,mass:0.7,name:'Elektroboot',boat:{bob:1}},
+  motorboot:{len:7.4,wid:2.3,ht:1.25,max:17,acc:5.5,turn:1.0,hp:130,mass:1.2,name:'Mahagoni-Motorboot',boat:{bob:0.8}},
+  segelboot:{len:6.2,wid:2.1,ht:8.5,max:6,acc:1.2,turn:0.8,hp:80,mass:0.8,name:'Segelboot',boat:{bob:1.1,sail:true}},
+  schiff:{len:33,wid:6.6,ht:6,max:6.5,acc:0.9,turn:0.28,hp:900,mass:30,name:'Ausflugsschiff',boat:{bob:0.25,ship:true}},
   // military (5 stars and the air base)
   panzer:{len:7.6,wid:3.6,ht:2.6,max:16,acc:6,turn:1.15,hp:700,mass:14,name:'Kampfpanzer',tank:true,offroad:1},
   miltruck:{len:7.4,wid:2.5,ht:3.2,max:27,acc:9,turn:1.6,hp:360,mass:4.5,name:'Militär-LKW',offroad:0.9},
@@ -791,7 +797,7 @@ function nearestCarFor(x,y,maxD){let best=null,bd=maxD;
   for(const c of cars){if(c.dead||c.sink||!c.t.plane||c.air||(c.z||0)<=1||c.driver)continue;const d=hypot(x-c.x,y-c.y);if(d<c.t.len/2+24){const q=c.gq||(c.gq=groundNear(c.x,c.y));if(q&&hypot(q.x-x,q.y-y)<9){best=c;bd=Math.min(bd,maxD*0.95)}}}
   for(const c of cars){if(c.dead||c.sink||(c.z||0)>1)continue;const dx=x-c.x,dy=y-c.y,lim=c.t.len/2+7;if(Math.abs(dx)>lim||Math.abs(dy)>lim)continue;const ca=Math.cos(c.a),sa=Math.sin(c.a);const u=dx*ca+dy*sa,v=-dx*sa+dy*ca;const cu=clamp(u,-c.t.len/2,c.t.len/2),cv=clamp(v,-c.t.wid/2,c.t.wid/2);const d=hypot(u-cu,v-cv);if(d<bd){bd=d;best=c}}return best}
 /* ---------- riding along with other online players (whoever gets in first drives) ---------- */
-const SEATS={motorrad:1,sport:1,super:1,transporter:2,bierlaster:1,krankenwagen:2,feuerwehr:4,bus:14,polsuv:4,cessna:3,regio:24,jet:40};
+const SEATS={ruderboot:2,elektroboot:4,motorboot:4,segelboot:3,schiff:40,motorrad:1,sport:1,super:1,transporter:2,bierlaster:1,krankenwagen:2,feuerwehr:4,bus:14,polsuv:4,cessna:3,regio:24,jet:40};
 const seatCount=c=>SEATS[c.type]||3;
 function seatPos(c,s){const L=c.t.len,Wd=c.t.wid;if(c.t.bike)return[-0.45,0];if(s===0)return[L*0.05,Wd*0.25];const row=Math.floor((s+1)/2),side=s%2?1:-1;return[L*0.05-row*Math.min(1.1,L/(seatCount(c)+2)),side*Wd*0.25]}
 function ridersOf(peer){const out=[];const N=IH.net;if(!N||!N.peers)return out;for(const p of N.peers.values())if(p.mode==='r'&&p.rd===peer)out.push(p);return out}
@@ -859,6 +865,7 @@ function updatePlayer(dt){
       if(input.steerMode==='dir'){const v=joyWorld();const want=Math.atan2(v.y,v.x);const diff=wrapA(want-c.a);steer=clamp(diff*2.2,-1,1)*Math.min(1,input.mm*1.3);if(vf<-0.5)steer=-steer}
       else{const x=input.mx*Math.min(1,input.mm/Math.max(0.01,Math.hypot(input.mx,input.my))*1);steer=Math.sign(x)*Math.pow(Math.min(1,Math.abs(x)),1.35)}
     }
+    if(c.t.boat){c.ctl={gas,brake,steer};if(input.fire&&c.hornT<=0){c.hornT=1.2;sfx('horn',0.6,c.x,c.y)}c.hornT-=dt;return}
     if(c.t.plane&&c.t.plane.heli){
       let mvx=0,mvy=0;if(kb){const ax=(k.KeyD||k.ArrowRight?1:0)-(k.KeyA||k.ArrowLeft?1:0),ay=(k.ArrowDown?1:0)-(k.ArrowUp?1:0),y=IH.cam.yaw||0,cc=Math.cos(y),sn=Math.sin(y);mvx=cc*ax-sn*ay;mvy=sn*ax+cc*ay;const m=hypot(mvx,mvy);if(m>1){mvx/=m;mvy/=m}}
       else if(input.mm>0.12){const v=joyWorld(),l=hypot(v.x,v.y)||1,mag=Math.min(1,input.mm*1.1);mvx=v.x/l*mag;mvy=v.y/l*mag}
@@ -958,7 +965,7 @@ function heliStep(c,dt){
     // a wall in the way: bounce off gently, crash only when fast
     const nx=c.x+c.hvx*dt,ny=c.y+c.hvy*dt;let hmax=0;for(let i=0;i<6;i++){const q=i*Math.PI/3;hmax=Math.max(hmax,surfAt(nx+Math.cos(q)*2.6,ny+Math.sin(q)*2.6,c.z,c.pz))}hmax=Math.max(hmax,surfAt(nx+ca*4,ny+sa*4,c.z,c.pz));
     if(hmax>c.z+0.3&&surfAt(c.x,c.y,c.z,c.pz)<=c.z+0.3){if(sp>17){planeCrash(c,'Gegen ein Gebäude geflogen');return}if(sp>4){damageCar(c,sp*1.6,false,c.x+c.hvx/sp*4,c.y+c.hvy/sp*4);sfx('crash',0.5,c.x,c.y);if(c===player.inCar)emit('shake',0.3)}c.hvx*=-0.35;c.hvy*=-0.35}
-    else{c.x=clamp(nx,20,W.MAP-20);c.y=clamp(ny,20,W.MAP-20)}
+    else{c.x=clamp(nx,20,W.MAP-20);c.y=clamp(ny,20,W.MAPH-20)}
     c.z+=c.vz*dt;if(c.z>240){c.z=240;c.vz=Math.min(0,c.vz)}
     {const r=W.roofAt(c.x,c.y);if(r&&c.pz<r.h-0.6&&c.z>r.h-3.6){c.z=r.h-3.6;c.vz=Math.min(0,c.vz)}}   // under a hangar roof: the ceiling stops you
     const g=surfAt(c.x,c.y,c.z,c.pz);
@@ -966,6 +973,26 @@ function heliStep(c,dt){
       if(!ctl.gas&&sp<6){c.air=false;c.hvx=c.hvy=0;sfx('touchdown',0.4,c.x,c.y);if(c===player.inCar)emit('toast',g>0.5?'Auf dem Dach gelandet':'Gelandet')}}
     if(c.z<0.6&&at(c.x,c.y)===TY.WATER){c.sink=0.01;if(c===player.inCar)wasted('Ins Wasser gestürzt.');return}}
   if(c.air)c.gq=null;c.vx=c.hvx;c.vy=c.hvy;c.spd=hypot(c.hvx,c.hvy);c.vf=c.spd;c.vl=0;c.pz=c.z;
+}
+// boats: thrust and rudder, a slow drift through the turns, they bob on the waves and bump off shores, piers and boathouses
+const navigable=(x,y)=>{const xi=Math.floor(x),yi=Math.floor(y);if(xi<0||yi<0||xi>=W.MAP||yi>=W.MAPH)return false;const i=yi*W.MAP+xi;if(!W.waterMask[i])return false;const g=W.grid[i];return g===TY.WATER||g===TY.BRIDGE||g===TY.RAIL};
+function boatStep(c,dt){const T=c.t,ctl=c.ctl||{};c.spd=c.spd||0;c.bobT=(c.bobT||Math.random()*9)+dt;
+  if(c.dead){c.spd*=Math.exp(-1.2*dt);c.deadT=(c.deadT||0)+dt;if(c.deadT>4&&!c.sink)c.sink=0.01}
+  const eng=c.up&&c.up.eng?1.2:1,thr=c.dead?0:(ctl.gas?1:0)-(ctl.brake?0.7:0),max=T.max*eng;
+  if(thr>0)c.spd+=T.acc*eng*thr*(1-Math.max(0,c.spd)/max)*dt;else if(thr<0){if(c.spd>0)c.spd=Math.max(0,c.spd-T.acc*1.4*dt);else c.spd=Math.max(-max*0.35,c.spd-T.acc*0.6*dt)}
+  c.spd*=Math.exp(-(thr?0.06:0.32)*dt);
+  const steer=c.dead?0:(ctl.steer||0);c.a+=steer*T.turn*clamp(Math.abs(c.spd)/2.5+0.12,0,1)*(c.spd<-0.05?-1:1)*dt;
+  // the hull keeps some of its old heading: blend the velocity towards the bow
+  const fx=Math.cos(c.a),fy=Math.sin(c.a),k=Math.min(1,dt*(T.boat.ship?0.6:1.4));c.vx=(c.vx||0)+(fx*c.spd-(c.vx||0))*k;c.vy=(c.vy||0)+(fy*c.spd-(c.vy||0))*k;
+  const nx=c.x+c.vx*dt,ny=c.y+c.vy*dt,hl=T.len*0.48,hw=T.wid*0.45,ca=Math.cos(c.a),sa=Math.sin(c.a);
+  let ok=true;for(const[u,v]of[[hl,0],[-hl,0],[hl*0.4,hw],[hl*0.4,-hw],[-hl*0.6,hw],[-hl*0.6,-hw]])if(!navigable(nx+ca*u-sa*v,ny+sa*u+ca*v)){ok=false;break}
+  if(ok){c.x=nx;c.y=ny}else{const sp=hypot(c.vx,c.vy);if(sp>3.5){damageCar(c,(sp-3.5)*6,false);sfx('crash',Math.min(0.7,sp/14),c.x,c.y);if(c===player.inCar)emit('shake',Math.min(0.6,sp/16))}c.vx*=-0.25;c.vy*=-0.25;c.spd*=-0.2}
+  const sp=hypot(c.vx,c.vy);c.vf=c.spd;c.vl=0;c.thr=Math.abs(thr);c.z=0;
+  // waves: bobbing, heeling into the turn, the bow lifts with speed
+  const b=T.boat.bob||1;c.roll=(Math.sin(c.bobT*1.7)*0.035*b-steer*Math.min(1,sp/8)*0.08*(T.boat.sail?2.2:1));c.pitch=Math.sin(c.bobT*1.15+1)*0.025*b+Math.min(0.09,Math.max(0,c.spd)/T.max*0.09)*(T.boat.ship?0.2:1);
+  // the wake
+  if(sp>1.2&&Math.random()<Math.min(0.9,sp/6)){const bx=c.x-fx*T.len*0.5,by=c.y-fy*T.len*0.5;addPart({k:'drop',x:bx+rand(-0.4,0.4),y:by+rand(-0.4,0.4),z:0.1,vx:-fx*1.5+rand(-0.8,0.8),vy:-fy*1.5+rand(-0.8,0.8),vz:rand(0.4,1.2),life:0.7,max:0.7,size:0.22,grav:1})}
+  if(c.fire>0&&!c.dead){c.fire-=dt;smoke(c.x,c.y,1.2,true);if(c.fire<=0)explodeCar(c)}
 }
 function planeStep(c,dt){
   if(c.t.plane.heli){heliStep(c,dt);return}
@@ -1007,15 +1034,15 @@ function planeStep(c,dt){
       if(c.vz>-7&&Math.abs(c.roll)<0.45&&flatTop&&(top>0.5||OKLAND.has(g))){c.z=top;c.air=false;c.vz=0;c.roll=0;sfx('touchdown',Math.min(1,0.4-c.vz*0.1),c.x,c.y);if(c===player.inCar)emit('toast',top>0.5?'Auf dem Dach gelandet!':hypot(c.vx,c.vy)>T.vr*1.3?'Harte Landung!':'Gelandet');c.toldVr=0}
       else{planeCrash(c,top>1&&!flatTop?'Gegen ein Gebäude geflogen':'Bruchlandung');return}}
     // out of the map: turn back
-    if(c.x<20||c.y<20||c.x>W.MAP-20||c.y>W.MAP-20){c.a+=dt*1.2;if(c===player.inCar&&!c.toldEdge){c.toldEdge=1;emit('toast','Kartenrand – zurück nach München')}}else c.toldEdge=0;
+    if(c.x<20||c.y<20||c.x>W.MAP-20||c.y>W.MAPH-20){c.a+=dt*1.2;if(c===player.inCar&&!c.toldEdge){c.toldEdge=1;emit('toast','Kartenrand – umkehren')}}else c.toldEdge=0;
   }
   if(c.air)c.gq=null;c.pz=c.z;c.vx=Math.cos(c.a)*c.spd;c.vy=Math.sin(c.a)*c.spd;c.vf=c.spd;c.vl=0;
-  c.x=clamp(c.x+c.vx*dt,2,W.MAP-2);c.y=clamp(c.y+c.vy*dt,2,W.MAP-2);
+  c.x=clamp(c.x+c.vx*dt,2,W.MAP-2);c.y=clamp(c.y+c.vy*dt,2,W.MAPH-2);
   c.thr=c.driver==='player'?(ctl.gas?1:0.45):0;
   c.pitch=c.air?clamp(Math.atan2(c.vz,Math.max(8,c.spd))*1.4+0.04,-0.35,0.4):(pitch>0.3&&c.spd>T.vr*0.85?0.1:0);
 }
 // aircraft at the airport come back when they are gone and nobody is near
-function spawnPlanes(force){const A=W.airport;if(!A||!A.flyable)return;for(const f of A.flyable){if(cars.some(c=>c.flyId===f.id&&!c.dead))continue;if(!force&&hypot(player.x-f.x,player.y-f.y)<160)continue;
+function spawnPlanes(force){const A=W.airport;if(!A||!A.flyable)return;for(const f of A.flyable.concat(W.reg&&W.reg.flyable||[])){if(cars.some(c=>c.flyId===f.id&&!c.dead))continue;if(!force&&hypot(player.x-f.x,player.y-f.y)<160)continue;
   for(let i=cars.length-1;i>=0;i--)if(cars[i].flyId===f.id&&cars[i]!==player.inCar)cars.splice(i,1);const c=makeCar(f.type,f.x,f.y,f.a,{parked:true,color:'#f4f5f7'});c.flyId=f.id;c.liv=f.liv;c.z=0;c.spd=0;cars.push(c)}}
 function rampCheck(c,dt){
   if(c.air)return;c.z=0;c.pitch=0;
@@ -1227,7 +1254,7 @@ function copsOnFoot(c){c.footDone=true;let n=0;
   for(let i=0;i<(c.mil?3:2);i++){const side=i%2?1:-1,ca=Math.cos(c.a),sa=Math.sin(c.a),back=i>1?-2.2:0;const x=c.x-sa*side*(c.t.wid/2+0.9)+ca*back,y=c.y+ca*side*(c.t.wid/2+0.9)+sa*back;if(pedBlocked(x,y,false))continue;const q=c.mil?makeSoldier(x,y):makePed(x,y,'cop');q.state='chase';q.home=c;q.searchT=28;peds.push(q);n++}
   if(n){c.copsOut=n;c.driver='copIdle';c.exitCD=10;sfx('door',0.6,c.x,c.y);return true}return false}
 const isAir=(x,y)=>W.airside[Math.floor(y)*W.MAP+Math.floor(x)]===1;
-const cmpAt=(x,y)=>(x<0||y<0||x>=W.MAP||y>=W.MAP)?0:W.airside[Math.floor(y)*W.MAP+Math.floor(x)];   // 0 outside, 1 airport, 2 air base
+const cmpAt=(x,y)=>(x<0||y<0||x>=W.MAP||y>=W.MAPH)?0:W.airside[Math.floor(y)*W.MAP+Math.floor(x)];   // 0 outside, 1 airport, 2 air base
 function racerDrive(c,dt){aiDrive(c,dt)}
 function countCopPeds(){let n=0;for(const p of peds)if(p.kind==='cop')n++;return n}
 
@@ -1313,7 +1340,7 @@ function jetHit(j,dmg){if(j.dead)return;j.hp-=dmg;if(Math.random()<0.4)smoke(j.x
 function jetTick(dt){
   const pc=player.inCar,hunt=!!(pc&&pc.type==='kampfjet'&&pc.air&&!pc.dead&&G.state==='play');
   if(pc){const pa=pc.prevA===undefined?pc.a:pc.prevA;pc.turnW=(pc.turnW||0)*0.8+wrapA(pc.a-pa)/Math.max(dt,1e-3)*0.2;pc.prevA=pc.a}
-  if(hunt){jetCD-=dt;if(jetCD<=0&&jets.filter(j=>!j.dead).length<2){jetCD=rand(18,26);const a=rand(0,Math.PI*2),r=650;const j={x:clamp(pc.x+Math.cos(a)*r,30,W.MAP-30),y:clamp(pc.y+Math.sin(a)*r,30,W.MAP-30),z:Math.max(80,(pc.z||0)+rand(-20,60)),a:a+Math.PI,spd:200,vx:0,vy:0,vz:0,hp:170,pitch:0,roll:0,fireCD:3,burst:0,missCD:rand(7,11),id:'j'+(++carId),leave:0};jets.push(j);
+  if(hunt){jetCD-=dt;if(jetCD<=0&&jets.filter(j=>!j.dead).length<2){jetCD=rand(18,26);const a=rand(0,Math.PI*2),r=650;const j={x:clamp(pc.x+Math.cos(a)*r,30,W.MAP-30),y:clamp(pc.y+Math.sin(a)*r,30,W.MAPH-30),z:Math.max(80,(pc.z||0)+rand(-20,60)),a:a+Math.PI,spd:200,vx:0,vy:0,vz:0,hp:170,pitch:0,roll:0,fireCD:3,burst:0,missCD:rand(7,11),id:'j'+(++carId),leave:0};jets.push(j);
       if(!G.toldJets){G.toldJets=1;emit('banner','Abfangjäger!','Die Luftwaffe will dich vom Himmel holen','#ff4136')}else emit('toast','Noch ein Abfangjäger im Anflug!')}}
   else{jetCD=Math.max(jetCD,8);G.toldJets=0}
   for(let i=jets.length-1;i>=0;i--){const j=jets[i];
@@ -1322,7 +1349,7 @@ function jetTick(dt){
     const want=Math.atan2(ty-j.y,tx-j.x),da=wrapA(want-j.a),turn=0.85;j.a+=clamp(da,-turn*dt,turn*dt);j.roll+=(clamp(-da*1.4,-1.1,1.1)-j.roll)*Math.min(1,dt*3);
     const floor=W.heightAt(j.x,j.y)+35;tz=Math.max(tz,floor);const wvz=clamp((tz-j.z)*0.6,-28,28);j.vz+=(wvz-j.vz)*Math.min(1,dt*1.5);j.z=Math.max(floor-10,j.z+j.vz*dt);
     j.vx=Math.cos(j.a)*j.spd;j.vy=Math.sin(j.a)*j.spd;j.x+=j.vx*dt;j.y+=j.vy*dt;j.pitch=clamp(Math.atan2(j.vz,j.spd),-0.4,0.4);
-    if(j.x<10||j.y<10||j.x>W.MAP-10||j.y>W.MAP-10){j.a+=Math.PI*dt}
+    if(j.x<10||j.y<10||j.x>W.MAP-10||j.y>W.MAPH-10){j.a+=Math.PI*dt}
     if(!hunt)continue;
     const dx0=pc.x-j.x,dy0=pc.y-j.y,dz0=(pc.z||0)+1.5-j.z,d=Math.hypot(dx0,dy0,dz0),tof=d/260;
     const al=arcLead(pc,tof),dx=dx0+al[0]-j.vx*tof,dy=dy0+al[1]-j.vy*tof,dz=dz0+((pc.vz||0)-j.vz)*tof,off=Math.abs(wrapA(Math.atan2(dy,dx)-j.a));
@@ -1709,7 +1736,9 @@ const itemOwned=(it,c)=>!!(it.once&&c&&(it.val!==undefined?c.up[it.once]===it.va
 SHOP.lack={title:'Lackiererei',paints:PAINTS,price:250,items:[]};
 function shopBuy(kind,id,arg){
   if(kind==='lack'){const c=player.inCar;if(!c)return'Kein Auto';if(player.money<250)return'Zu wenig Geld';addMoney(-250);repaint(c,arg||pick(PAINTS)[1]);sfx('cash');save();return'ok'}
-  const it=SHOP[kind].items.find(i=>i.id===id);if(!it)return'';const p=shopPrice(it);
+  const items=(IH.alpen&&IH.alpen.shopItems&&IH.alpen.shopItems(kind))||SHOP[kind].items;const it=items.find(i=>i.id===id);if(!it)return'';const p=shopPrice(it);
+  if(it.info)return'';if(it.have&&it.have())return'Schon vorhanden';if(it.need){const n=it.need();if(n)return n}
+  if(it.sell){const v=it.sell();if(v<=0)return'Nichts zu verkaufen';it.buy();sfx('cash');save();return'ok'}
   if(kind==='werkstatt'&&!player.inCar)return'Kein Auto';
   if(it.look&&!lookFits(player.inCar))return'Passt nicht an dieses Fahrzeug';
   if(itemOwned(it,player.inCar))return'Schon eingebaut';
@@ -1730,7 +1759,7 @@ function collectGarages(mark){
 }
 function saveData(){
   return{v:2,t:Date.now(),money:player.money,ammo:player.ammo.map(a=>a===Infinity?-1:a),armor:player.armor,story:G.story,jobs:G.jobs,best:G.best,
-    owned:[...G.owned],home:G.home,garages:collectGarages(true),stunts:[...G.stunts],pkgs:[...G.pkgs],shirt:player.shirt,stats:Object.assign({},stats),incomeDay:G.incomeDay||0,name:(IH.settings&&IH.settings.name)||''};
+    owned:[...G.owned],home:G.home,alp:IH.alpen&&IH.alpen.state?IH.alpen.state():null,garages:collectGarages(true),stunts:[...G.stunts],pkgs:[...G.pkgs],shirt:player.shirt,stats:Object.assign({},stats),incomeDay:G.incomeDay||0,name:(IH.settings&&IH.settings.name)||''};
 }
 function save(){
   if(G.state==='menu')return;
@@ -1787,7 +1816,7 @@ function newGame(cont,given){
   G.owned=new Set(['lehel'].concat(s&&s.owned?s.owned.filter(id=>propById(id)):[]));G.home=s&&G.owned.has(s.home)?s.home:'lehel';G.incomeDay=s?s.incomeDay||0:0;
   player.shirt=s&&s.shirt?s.shirt:'#ff8a1c';Object.assign(stats,{kills:0,deaths:0,busted:0,missions:0,cars:0},s&&s.stats||{});emit('outfit');
   mission.active=false;for(const ph of W.phones)ph.cd=0;for(const p of W.pickups)p.cd=0;
-  G.state='play';G.paused=false;G.propNear=null;
+  G.state='play';G.paused=false;G.propNear=null;if(IH.alpen&&IH.alpen.load)IH.alpen.load(s&&s.alp||null);
   resetWorld();spawnGarages(s);placeAtHome();depotT=0;for(const z of W.zones)z.vehs=[];
   fillLots(true);for(let i=0;i<22;i++)spawnTraffic(false,player.x,player.y,40,240);
   IH.cam.snap=true;emit('owned');
@@ -1809,7 +1838,9 @@ function wasted(why){if(player.ride){player.ride=null;player.rideCar=null}
   if(mission.active)mission.end();
   stats.deaths++;emit('banner','Erledigt!',why+' −$'+loss+' Behandlung','#ff4136');sfx('fail');
 }
-function respawn(){clearPolice();const h=propById(G.home)||propById('lehel');placePlayer(h.x,h.y);G.state='play';emit('toast',G.deadKind==='busted'?'Auf Kaution frei – zurück in '+h.name:'Wieder fit – zuhause in '+h.name);save()}
+function respawn(){clearPolice();const h=propById(G.home)||propById('lehel');
+  if(W.RY0&&player.y>W.RY0+250&&h.y<W.RY0){const sp=W.reg&&W.reg.respawn||{x:1300,y:2880};placePlayer(sp.x,sp.y);G.state='play';emit('toast',G.deadKind==='busted'?'Auf Kaution frei – Polizeiinspektion Bad Wiessee':'Wieder fit – Krankenhaus am Tegernsee');save();return}
+  placePlayer(h.x,h.y);G.state='play';emit('toast',G.deadKind==='busted'?'Auf Kaution frei – zurück in '+h.name:'Wieder fit – zuhause in '+h.name);save()}
 
 /* ================= main update ================= */
 function update(dt){
@@ -1819,6 +1850,7 @@ function update(dt){
   if(G.state==='play')updatePlayer(dt);else if(G.state==='dead'){G.deadT-=dt;if(G.deadT<=0)respawn()}
   for(const c of activeCars){
     if(c.sink){c.sink+=dt;c.vx*=0.92;c.vy*=0.92;c.x+=c.vx*dt;c.y+=c.vy*dt;continue}
+    if(c.t.boat){boatStep(c,dt);continue}
     if(c.t.plane){if(c.sink){c.sink+=dt;continue}planeStep(c,dt);if(c.fire>0&&!c.dead){c.fire-=dt;smoke(c.x,c.y,(c.z||0)+2,true);if(c.fire<=0)explodeCar(c)}continue}
     if(c.air){c.vz-=20*dt;c.z+=c.vz*dt;c.airT+=dt;moveCar(c,dt);if(c.z<=0)landCar(c);continue}
     if(c.alarm>0){c.alarm-=dt;c.alarmT=(c.alarmT||0)-dt;if(c.alarmT<=0){c.alarmT=0.45;sfx('alarm',0.9,c.x,c.y)}}
@@ -1855,7 +1887,7 @@ function update(dt){
   G.planeT=(G.planeT||0)-dt;if(G.planeT<=0){G.planeT=5;spawnPlanes(!G.planesOnce);G.planesOnce=true}
   for(let i=cars.length-1;i>=0;i--){
     const c=cars[i];if(c.sink>1.6){if(c===player.inCar){player.inCar=null;emit('carchange')}cars.splice(i,1);continue}
-    if(c===player.inCar||c.mission||c.saved||c.depot)continue;
+    if(c===player.inCar||c.mission||c.saved||c.depot||c.keep)continue;
     const d=hypot(c.x-f.x,c.y-f.y);
     if((c.driver==='ai'||c.driver==='cop'||c.driver==='block'||c.driver==='tank')&&d>360)cars.splice(i,1);
     else if(c.driver==='ai'&&((c.wait>20&&d>90)||(c.gone&&d>60)))cars.splice(i,1);
@@ -1917,5 +1949,5 @@ function update(dt){
 
 IH.sim={makePed,addPart,takenByRemote,remoteCarFor,ridersOf,jobFor,onShift,toggleJob,spawnPlanes,planes,G,cars,peds,bullets,grenades,parts,decals,skids,floaters,player,mission,STORY,SHOP,WEAP,CT,stars,update,newGame,save,loadSave,lightState,shopBuy,shopPrice,nearestCarFor,
   spawnTraffic,fillLots,resetWorld,enterExit,get activeCars(){return activeCars},hasLOS,input,remote,remoteShot,remoteGrenade,remoteBoom,leaveRemoteCar,addMoney,pointInCar,
-  PAINTS,stats,lookFits,itemOwned,heli,fires,JOBS,makeCar,createFire,saveData,storeSave,normalizeSave,buyProperty,setHome,restAt,setShirt,inSafeZone,propById,astar,nearestNodeTo,pathPolyline,explosion,airlinerHit,damageCar,fireBullet,isAir,trains,shells,jets,baseAlarm,makeSoldier,fireShell,surfAt};
+  PAINTS,stats,lookFits,itemOwned,offense,hurtPlayer,wasted,navigable,placePlayer,heli,fires,JOBS,makeCar,createFire,saveData,storeSave,normalizeSave,buyProperty,setHome,restAt,setShirt,inSafeZone,propById,astar,nearestNodeTo,pathPolyline,explosion,airlinerHit,damageCar,fireBullet,isAir,trains,shells,jets,baseAlarm,makeSoldier,fireShell,surfAt};
 })(window));

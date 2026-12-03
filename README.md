@@ -264,6 +264,9 @@ These work in the global lobby with other players, and alone (offline or nobody 
 ## New places
 
 - **Siegestor:** it now stands free in a roundabout.
+- **Olympiastadion:** a bowl of stepped stands with the Marathon gates at both ends. The covered north stand sits under the translucent tent roof on its cable net, held by tall masts outside. The low south side is set into a grass embankment. Inside is a red tartan track with lanes, a mown pitch with its lines and goals, floodlights under the roof edge, two video boards and the Olympic flame bowl.
+- **Airport landside, tidied up:** the hotel and the parking garage at the terminals no longer reach onto the pavement and the road. The taxiway lines no longer run across the street.
+- **Stunt ramps:** no tree, lamp or bin stands in the run-up or the landing of a ramp any more.
 - **University:** the Ludwig-Maximilians-Universität with Geschwister-Scholl-Platz and its fountains lies between the Siegestor and Odeonsplatz.
 - **Theresienwiese:** the Bavaria and the Ruhmeshalle stand clear of the road. The beer tents are rebuilt with towers, signs and beer gardens, and there is a new Ferris wheel that lights up at night.
 - **Flughafen München:** the airport lies well east of the city, about 350 m further out than before. It has two runways, both terminals, a satellite, the tower, the Munich Airport Center, hangars and parked aircraft. Planes take off and land on the same schedule for every player, so watch out on the runway. Departing planes turn north before they reach the city, and arrivals come in from the east, so no plane flies through buildings. Drive there via the Erdinger Landstraße and the small suburb Hallbergmoos.
@@ -364,6 +367,89 @@ These work in the global lobby with other players, and alone (offline or nobody 
   The music is generated live by the game, so there are no recordings or licences. Each station keeps playing in the background, so when you switch back you land in the middle of a song.
   - **Keyboard:** , and . switch stations. **Controller:** d-pad left / right.
 - **Online cars:** when another player's car explodes, you now see it, and the wreck stays. Cars that other players get out of stay parked.
+
+## The Tegernsee valley (new region south of Munich)
+
+The map is now twice as long. South of the city lies the Voralpenland, and beyond it the Tegernsee with its four towns and the mountains around it. The valley is laid out after the real one, shrunk to game size.
+
+### Getting there
+
+- **By car:** take the **A8**. It leaves the A99 where the ring turns west, south-east of the city, and runs straight south. At Holzkirchen the Autobahn ends ("Ende der Autobahn") and the B318 takes you down to Gmund at the north end of the lake. From Gmund the roads run round the whole lake.
+- **By train:** at the Hauptbahnhof, walk to the **BOB-Fahrkarten** sign on the platform and buy a ticket to Gmund or Tegernsee. The Bayerische Oberlandbahn comes out of the Taubenberg tunnel, stops in Gmund and ends at Tegernsee station. To get back, buy a ticket at either station. During the ride, **Vorspulen ⏩** skips to the stop.
+- **By plane:** the grass airstrip **Flugplatz Gmund** lies north of the railway, east of the B318. It is mown grass with white markers and a windsock, and runs east–west. A small plane is parked at its hangar, and you can land there with anything that lands on grass.
+- **On foot:** walk if you like. It is about 2 km from the edge of the city.
+
+### What is there
+
+- **Gmund:** where the Mangfall flows out of the lake. It has St. Ägidius with its onion dome, the station and the Fischerei.
+- **Tegernsee:** Schloss Tegernsee, the former abbey on the shore, with St. Quirin's two towers facing the lake. The Herzogliches Bräustüberl is in the north wing, with its beer garden under chestnut trees. Also here: the Hauptstraße, the Seepromenade, the station (the end of the line), the boat hire and Jagd & Fischerei Huber.
+- **Bad Wiessee:** on the west shore, with the Spielbank on the water, hotels and the Adrian-Stoop-Straße.
+- **Rottach-Egern:** at the south end, with St. Laurentius and its pointed spire by the water, the Seehotel Überfahrt, the boat hire and the **Wallbergbahn**. The gondolas run up to the top station on the Wallberg.
+- **Kreuth:** up the Weissach valley, with St. Leonhard and the Wildbret buyer.
+- **Houses:** no more identical blocks. The houses are Upper Bavarian:
+  - plastered ground floors and timber upper floors
+  - painted window surrounds and green shutters
+  - geraniums in the flower boxes
+  - wooden balconies
+  - shallow roofs with deep eaves
+  They stand along the streets with front gardens, some with their gable to the street, some side-on. There are hotels and villas on the shore, wooden boathouses at the water's edge, farmhouses with their barns on the open roads, and a Maibaum in every village.
+- **Landscape:**
+  - **Mountains:** they rise all round the lake, Hirschberg, Wallberg, Riederstein and Neureuth among them. Their slopes are forested with spruce and beech, with alpine pasture higher up, rock where it is steep and snow on the highest tops. Beyond the map edge more mountains fade into the haze.
+  - **Slopes:** you can walk and drive up the slopes. Cliffs are solid.
+  - **Countryside:** meadows, woods, cows on the pastures round the farms, and the Isar coming down from the south-west.
+- **On the lake:** sailing boats are out, and the passenger ship runs a round trip between the landing stages: Gmund, Tegernsee, Rottach-Egern, Abwinkl and Bad Wiessee.
+
+### Boats
+
+- **Buying:** buy a boat at the **Bootsverleih** in Tegernsee or Rottach-Egern:
+
+  | Boat | Price |
+  |---|---|
+  | Ruderboot | $350 |
+  | Elektroboot with sun roof | $2,400 |
+  | Mahagoni-Motorboot | $16,000 |
+
+- **Mooring:** your boats wait at the nearest landing stage. "Boot an diesen Steg holen" brings them to the stage at that shop.
+- **Getting in and out:** walk onto the pier and tap Einsteigen. To get out, you have to be alongside a pier or the shore.
+- **Driving:** gas, brake and steering work like a car. Boats drift through the turns, bob on the waves, heel into the turn and leave a wake. They bump off shores, piers and boathouses. You can also take a sailing boat or the passenger ship.
+
+### Fishing
+
+- **Gear:** buy the **Angelrute** (with 10 baits) and more **Köder** at Jagd & Fischerei Huber.
+- **Where to fish:** stand on a pier or the shore, or sit in a boat that is not moving, then tap **Angeln** and **Auswerfen**.
+- **Catching a fish:**
+  1. When the float dips, tap **Anschlagen!** in time.
+  2. Hold **Einholen** to reel the fish in. Keep the line tight but not too tight: if it is too tight, the line breaks; if it is too slack for too long, the fish gets away.
+- **What you can catch:**
+  - **Fish species:**
+    - The lake: Renke, Seesaibling, Seeforelle, Hecht, Flussbarsch, Brachse, Aal and Waller.
+    - The rivers: Bachforelle, Äsche and Huchen.
+  - **What decides it:** depth, lake or river, and time of day (eels and catfish bite at night).
+- **Selling:** your cool box holds 20 fish. Sell them at the **Fischerei** in Gmund, which also keeps your Fangbuch with your best catches.
+
+### Hunting
+
+- **Licence and rifle:** at Jagd & Fischerei Huber, buy the **Jagdschein** first, then the **Jagdgewehr mit Zielfernrohr** (20 rounds included) and more rounds.
+- **Game:**
+  - **Species:** Reh, Rothirsch, Wildschwein, Gams, Fuchs and Feldhase.
+  - **Where they live:**
+    - Roe deer and foxes at the edges of the woods
+    - Red deer and boar in the forest
+    - Hares on the open meadows
+    - Chamois high up on the rocky slopes
+  - **Behaviour:** they graze and wander. They notice you sooner when you run or drive, and they bolt at a shot. A boar may turn on you.
+- **The scope:** tap **Zielfernrohr** to look through the scope:
+  - Drag anywhere to aim.
+  - **+/−** zooms (4×, 6×, 12×). The range to what you aim at is shown in the corner.
+  - Your breath moves the crosshair. Hold **Atem anhalten** to steady it for a few seconds.
+  - **Schuss** fires; **✕** puts the rifle down.
+- **Hits and selling:** a shot in the chest or head drops the animal; elsewhere it flees wounded. Walk up and tap **Wild bergen**, then sell the game (and fox pelts) at **Wildbret Kreuth**. Red deer and chamois bring extra for the trophy.
+- **The law:** shooting game without a Jagdschein is poaching, and shooting a cow is never a good idea: both bring the police.
+
+### Other details
+
+- **If you go down in the valley:** being "wasted" or arrested sends you to Tegernsee instead of back to Munich.
+- **Saving:** your boats, gear, catch and game are saved with the game (and in your account).
 
 ## Online mode: one global lobby
 
@@ -530,6 +616,8 @@ These work in the global lobby with other players, and alone (offline or nobody 
 | Get in or out | Button | A | E |
 | Start / end a side job (taxi, ambulance, fire engine, bus, beer truck) | Green button above the driving buttons | Right stick click | J |
 | Drift / nitro | Buttons | B / RB | Shift / N |
+| Fishing (cast, strike, reel in) | Angeln button, then the big button (hold to reel) | – | Space (hold to reel), Esc to stop |
+| Scope (aim, zoom, fire) | Zielfernrohr button: drag to aim, +/−, Schuss | – | Space fires, E zooms, Esc or Q puts it down |
 | Switch weapon | Button | Y | Q |
 | Camera | Camera icon | LB | C |
 | Look around (follow camera) | Swipe anywhere right of the joystick | – | – |
@@ -557,13 +645,14 @@ Settings are on the start screen and in the pause menu:
 | File | Purpose |
 |---|---|
 | `index.html` | Page, HUD, menus, touch controls |
-| `world.js` | City generator: roads, Isar, buildings, landmarks, shops |
+| `world.js` | Map generator: the city, roads, Isar, buildings, landmarks, shops; the Tegernsee valley with terrain, lake, towns and railway |
 | `sim.js` | Game logic: driving physics, traffic, police, weapons, missions, saving |
 | `render.js` | 3D graphics: car and people models, instanced wheels, lighting and tone mapping, facades with relief maps, shop fronts, lit windows, sky and clouds, day and night, rain and wet streets, water, cars |
 | `net.js` | Online lobby (MQTT over WebSocket) |
 | `radio.js` | Car radio with three generated music stations |
 | `activities.js` | Races, bank heist and casino (blackjack, Texas Hold'em), online and offline |
 | `story.js` | Story campaign: characters, contact points, dialogue scenes, phone calls, chapter cards |
+| `alpen.js` | The Tegernsee valley: boats, fishing, hunting with the scope, the BOB train, the passenger ship, animals |
 | `account.js`, `config.js` | Accounts and cloud saves (Firebase), save codes |
 | `main.js` | Input (touch, controller, keyboard), sound, HUD, lobby UI |
 | `install.js` | Install screen: on phones and tablets the game only runs from the home screen |
