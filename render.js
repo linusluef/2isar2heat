@@ -734,7 +734,7 @@ function buildBuildings(){
   for(const b of W.buildings){const k=Math.floor(b.cx/SEC)*100+Math.floor(b.cy/SEC);let a=secs.get(k);if(!a)secs.set(k,a=newAcc());addBuildingGeo(a,b)}
   for(const a of secs.values())accMeshes(a,true);
   // shop signs
-  for(const s of W.shops){const lbl=s.reg?{boot:'BOOTSVERLEIH',jagd:'JAGD & FISCHEREI',fisch:'FISCHEREI',wild:'WILDBRET',imbiss:'BRÄUSTÜBERL'}[s.k]||s.name.toUpperCase():s.k==='waffen'?'WAFFEN':'BROTZEIT';const sp=iconLabel(s.k,lbl,'#ffc61a',1.7);sp.position.set(s.x,4.8,s.y);scene.add(sp);s.sprite=sp}
+  for(const s of W.shops){const lbl=s.reg?{boot:'BOOTSVERLEIH',jagd:'JAGD & FISCHEREI',fisch:'FISCHEREI',wild:'WILDBRET',imbiss:s.name.startsWith('Rasthaus')?'RASTHAUS · BROTZEIT':'BRÄUSTÜBERL'}[s.k]||s.name.toUpperCase():s.k==='waffen'?'WAFFEN':'BROTZEIT';const sp=iconLabel(s.k,lbl,'#ffc61a',1.7);sp.position.set(s.x,4.8,s.y);scene.add(sp);s.sprite=sp}
 }
 /* gothic brick (Frauenkirche) and stone (Rathaus tower) walls: one bay per texture, colour + matching normal map */
 function drawGothic(g,kind,pal,mode){   // 128 x 512 units; kind 'nave': one tall lancet window per bay; 'tower': four storeys with small windows
@@ -1066,6 +1066,28 @@ function regionLandmark(L){
       for(const s of[-1,1])addMesh(new THREE.PlaneGeometry(1.6,6.6),dark,x+1.4,3.3,z+s*3.48,{ry:s>0?Math.PI:0,noShadow:true});addMesh(new THREE.PlaneGeometry(1.6,7),dark,x+1.4,6.58,z,{rx:Math.PI/2,ry:Math.PI/2,noShadow:true});
       for(const s of[-1,1])addMesh(new THREE.BoxGeometry(16,7,1.2),conc,x-7,3.5,z+s*14,{ry:s*0.2});void h0;
       const lb=labelSprite('Taubenbergtunnel','rgba(20,22,26,.72)','#fff',1.2);lb.position.set(x+1,13,z);scene.add(lb);break}
+    case'rast':{const R0=L.R,sd=R0.sd,bb=q=>{const xs=q.map(p=>p[0]),ys=q.map(p=>p[1]);return[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]};
+      // fuel station: canopy on four posts with a lit underside, pump islands, the shop, the price pylon at the service road
+      {const[x0,z0,x1,z1]=bb(R0.canopy),cx=(x0+x1)/2,cz=(z0+z1)/2,w=x1-x0,d=z1-z0;
+       for(const dx of[-w/2+1.5,w/2-1.5])for(const dz of[-d/2+2,d/2-2])addMesh(new THREE.BoxGeometry(0.45,5.4,0.45),lam('#d9dcde'),cx+dx,2.7,cz+dz);
+       addMesh(new THREE.BoxGeometry(w,0.9,d),lam('#f2f3f1'),cx,5.85,cz);
+       for(const[ox,oz,lx,lz]of[[0,-d/2,w+0.1,0.06],[0,d/2,w+0.1,0.06],[-w/2,0,0.06,d+0.1],[w/2,0,0.06,d+0.1]]){addMesh(new THREE.BoxGeometry(lx||0.06,0.42,lz||0.06),lam('#2f8a4a'),cx+ox,5.7,cz+oz,{noShadow:true});addMesh(new THREE.BoxGeometry(lx||0.06,0.12,lz||0.06),lam('#f2c230'),cx+ox,6.0,cz+oz,{noShadow:true})}
+       const under=new THREE.Mesh(new THREE.PlaneGeometry(w-1,d-1),new THREE.MeshBasicMaterial({color:'#f4f6f2'}));under.rotation.x=Math.PI/2;under.position.set(cx,5.39,cz);scene.add(under);
+       for(const[px,pz]of R0.pumps){addMesh(new THREE.BoxGeometry(1.6,0.25,2.8),lam('#b9bdc0'),px,0.12,pz);addMesh(new THREE.BoxGeometry(0.6,1.7,0.9),lam('#e9ecee'),px,1.1,pz);addMesh(new THREE.BoxGeometry(0.62,0.35,0.92),lam('#2f8a4a'),px,1.85,pz);addMesh(new THREE.BoxGeometry(0.02,0.4,0.5),lam('#203040',{emissive:'#1a3040'}),px+0.31,1.35,pz,{noShadow:true});addMesh(new THREE.BoxGeometry(0.02,0.4,0.5),lam('#203040',{emissive:'#1a3040'}),px-0.31,1.35,pz,{noShadow:true})}
+       const lb=labelSprite('TANKSTELLE','rgba(47,138,74,.95)','#fff',1.1);lb.position.set(cx,7.4,cz);scene.add(lb)}
+      {const[x0,z0,x1,z1]=bb(R0.shop);texturedBox(x0,z0,x1,z1,4.6,'#e4e6e3',0,2);addMesh(new THREE.BoxGeometry(x1-x0+0.4,0.55,z1-z0+0.4),lam('#2f8a4a'),(x0+x1)/2,4.4,(z0+z1)/2);addMesh(new THREE.BoxGeometry(x1-x0+0.5,0.12,z1-z0+0.5),lam('#f2c230'),(x0+x1)/2,4.73,(z0+z1)/2);
+       const lb=labelSprite('Shop · Kaffee · WC','rgba(20,22,26,.8)','#fff',0.8);lb.position.set((x0+x1)/2,6.2,(z0+z1)/2);scene.add(lb)}
+      {const px=R0.X+sd*5,pz=1612,tex=canvasTex(128,192,(g,w,h)=>{g.fillStyle='#173d26';g.fillRect(0,0,w,h);g.fillStyle='#2f8a4a';g.fillRect(0,0,w,36);g.fillStyle='#fff';g.font='bold 22px sans-serif';g.textAlign='center';g.fillText('TANKEN',w/2,26);
+         g.textAlign='left';g.font='bold 14px sans-serif';const rows=[['Super E10','1,79⁹'],['Super','1,85⁹'],['Diesel','1,69⁹']];rows.forEach(([n,v],i)=>{g.fillStyle='#e9efe9';g.fillText(n,8,70+i*40);g.fillStyle='#ffd34d';g.textAlign='right';g.fillText(v,w-8,70+i*40);g.textAlign='left'})});
+       addMesh(new THREE.BoxGeometry(0.5,6,0.5),lam('#8c9196'),px,3,pz);const pl=new THREE.Mesh(new THREE.BoxGeometry(2.2,3.3,0.35),[lam('#173d26'),lam('#173d26'),lam('#173d26'),lam('#173d26'),new THREE.MeshLambertMaterial({map:tex,emissiveMap:tex,emissive:new THREE.Color('#ffffff')}),new THREE.MeshLambertMaterial({map:tex,emissiveMap:tex,emissive:new THREE.Color('#ffffff')})]);pl.position.set(px,6.6,pz);pl.rotation.y=Math.PI/2;scene.add(pl)}
+      // the Rasthaus with its terrace
+      {const[x0,z0,x1,z1]=bb(R0.haus);alpBuilding([x0,z0,x1,z1],2,{kind:'dorf',wood:true,wall:'#f1e8d6',roof:'#5b4a3e',front:{x:(x0+x1)/2,y:z1+6,nx:0,ny:1},seed:sd<0?0.21:0.64,bal:false});
+       const lb=labelSprite('Rasthaus · Brotzeit','rgba(60,34,18,.88)','#ffe3a8',1.1);lb.position.set((x0+x1)/2,12,(z0+z1)/2);scene.add(lb)}
+      // the blue signs 500 m before the exit, on the right of the carriageway
+      {const y=sd<0?1380:1960,x=W.MAP?(sd<0?1272-10.5:1271+10.5):0;const tex=canvasTex(256,160,(g,w,h)=>{g.fillStyle='#1d4f9c';g.fillRect(0,0,w,h);g.strokeStyle='#fff';g.lineWidth=5;g.strokeRect(5,5,w-10,h-10);g.fillStyle='#fff';g.textAlign='center';g.font='bold 24px sans-serif';g.fillText('Holzkirchen',w/2,44);
+          g.font='18px sans-serif';g.fillText('Tank- und Rastanlage',w/2,76);g.font='bold 34px sans-serif';g.fillText('⛽  🍴  P  WC',w/2,122);g.font='bold 18px sans-serif';g.fillText('500 m',w/2,148)});
+       for(const dx of[-1.4,1.4])addMesh(new THREE.CylinderGeometry(0.07,0.07,4,6),lam('#9aa0a6'),x,2,y+dx);const pl=new THREE.Mesh(new THREE.PlaneGeometry(3.6,2.25),new THREE.MeshLambertMaterial({map:tex,side:THREE.DoubleSide}));pl.position.set(x,4.3,y);pl.rotation.y=sd<0?Math.PI:0;pl.rotation.y=Math.PI/2*(sd<0?1:-1)+Math.PI/2;scene.add(pl)}
+      break}
     case'airstrip':{const S=L.S,[x0,z0,x1,z1]=S.hangar;const wood=lam('#7a5236'),roofM=lam('#6d7176');
       addMesh(new THREE.BoxGeometry(x1-x0,6.5,1.2),wood,(x0+x1)/2,3.25,z0+0.6);for(const xx of[x0+0.6,x1-0.6])addMesh(new THREE.BoxGeometry(1.2,6.5,z1-z0),wood,xx,3.25,(z0+z1)/2);
       const rf=addMesh(new THREE.BoxGeometry(x1-x0+1.5,0.35,z1-z0+1.2),roofM,(x0+x1)/2,6.7,(z0+z1)/2);void rf;

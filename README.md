@@ -374,7 +374,12 @@ The map is now twice as long. South of the city lies the Voralpenland, and beyon
 
 ### Getting there
 
-- **By car:** take the **A8**. It leaves the A99 where the ring turns west, south-east of the city, and runs straight south. At Holzkirchen the Autobahn ends ("Ende der Autobahn") and the B318 takes you down to Gmund at the north end of the lake. From Gmund the roads run round the whole lake.
+- **By car:** take the **A8**. It leaves the A99 where the ring turns west, south-east of the city, and runs straight south. Halfway, the **Tank- und Rastanlage Holzkirchen** lies on both sides (blue signs 500 m before), each with its own slip roads:
+  - a fuel station under a canopy with pumps, a shop and the price board
+  - marked parking with parked cars
+  - the Rasthaus with a terrace and picnic tables (you can buy a Brotzeit there)
+
+  You don't have to stop. Before Holzkirchen the Autobahn narrows to one lane each way, then it ends ("Ende der Autobahn") and the B318 takes you down to Gmund at the north end of the lake. From Gmund the roads run round the whole lake.
 - **By train:** the Hauptbahnhof now looks like a station from every side. The concourse is open towards the Bahnhofplatz (big HAUPTBAHNHOF lettering). The front buildings on the Arnulfstraße and the Bayerstraße have glazed entrance halls with a canopy, the name and a clock, so you can walk straight through to the platforms. People stand on the raised platforms instead of sinking into them. Walk to the blue **BOB · Fahrkarten** counter just inside the concourse and buy a ticket to Gmund or Tegernsee. The Bayerische Oberlandbahn comes out of the Taubenberg tunnel, stops in Gmund and ends at Tegernsee station. To get back, buy a ticket at either station. During the ride the camera follows the train from above and behind, and **Vorspulen ⏩** skips to the stop. The line runs through proper cuttings, so the train no longer passes through hills.
 - **By plane:** the grass airstrip **Flugplatz Gmund** lies north of the railway, east of the B318. It is mown grass with white markers and a windsock, and runs east–west. A small plane is parked at its hangar, and you can land there with anything that lands on grass.
 - **On foot:** walk if you like. It is about 2 km from the edge of the city.
@@ -450,7 +455,7 @@ The map is now twice as long. South of the city lies the Voralpenland, and beyon
 
 - **If you go down in the valley:** being "wasted" or arrested sends you to Tegernsee instead of back to Munich.
 - **Saving:** your boats, gear, catch and game are saved with the game (and in your account).
-- **Traffic:** the road round the lake has the right of way at every junction, and cars no longer turn into dead-end side streets. There is also much less traffic in the valley than in the city (a few cars instead of a city's worth on the village roads). That ends the traffic jams at Rottach-Egern.
+- **Traffic:** the road round the lake has the right of way at every junction, and cars no longer turn into dead-end side streets. There is also much less traffic in the valley than in the city (a few cars instead of a city's worth on the village roads). That ends the traffic jams at Rottach-Egern. At the end of the A8 there was a second jam: cars from both lanes squeezed into one right at the end, and oncoming cars waited for each other. Now the lane ends 130 m earlier and cars move over in good time, sliding across instead of jumping. The B318 also carries on straight out of the Autobahn.
 
 ## Online mode: one global lobby
 

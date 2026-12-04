@@ -121,6 +121,7 @@ function pushLane(c,e,fwd,lane,s0,s1){
 }
 function startOnEdge(c,e,fwd,s,lane){
   c.q=[];c.qi=0;const L=e.len;const sEnd=L-(fwd?e.clearB:e.clearA);
+  if(lane===undefined&&e.mw&&laneDropAhead(e,fwd))lane=0;   // (where a lane ends ahead, new cars start in the one that carries on)
   pushLane(c,e,fwd,lane===undefined?(e.lanes>1?Math.floor(Math.random()*e.lanes):0):lane,Math.min(s,sEnd-0.5),sEnd);
 }
 const allowedFrom=(e,nid)=>!e.oneway||e.a===nid;
@@ -151,9 +152,11 @@ function appendNext(c){
   if(e.lanes>1){
     if(c.cop)lane=0;
     else if(e.lanes===tl.e.lanes&&Math.abs(turn)<0.5&&tl.lane<e.lanes)lane=tl.lane;
-    else if(e.mw)lane=tl.e.mw?Math.min(tl.lane,e.lanes-1):Math.random()<0.75?e.lanes-1:0;
+    else if(e.mw)lane=tl.e.mw?(e.lanes>tl.e.lanes?e.lanes-1:Math.min(tl.lane,e.lanes-1)):Math.random()<0.75?e.lanes-1:0;
     else if(turn>0.5)lane=e.lanes-1;else if(turn<-0.5)lane=0;else lane=Math.floor(Math.random()*e.lanes);
     if(e.mw&&!tl.e.mw&&tl.e.ramp)lane=e.lanes-1;
+    // a lane ends at the next junction (the A8 narrows before it ends): take the lane that carries on, in good time
+    if(e.mw&&laneDropAhead(e,fwd))lane=0;
   }
   const last=c.q[c.q.length-1];const s0=fwd?e.clearA:e.clearB;const sEnd=e.len-(fwd?e.clearB:e.clearA);
   const P2=lanePt(e,fwd,lane,Math.min(s0,sEnd-0.5));
@@ -165,9 +168,15 @@ function appendNext(c){
     else{const dx=P2.x-last.x,dy=P2.y-last.y;let a=(dx*t1y-dy*t1x)/crs;a=clamp(a,0,40);cx=last.x+t0x*a;cy=last.y+t0y*a}
     if(curve){const r=rankOf(tl.e),sig=(Math.abs(turn)>0.5||(e.ramp&&tl.e.mw))?Math.sign(turn):0;for(let k=1;k<6;k++){const t=k/6,u=1-t;c.q.push({x:u*u*last.x+2*u*t*cx+t*t*P2.x,y:u*u*last.y+2*u*t*cy+t*t*P2.y,r,turn:sig})}}
   }
-  pushLane(c,e,fwd,lane,Math.min(s0,sEnd-0.5),sEnd);
+  // changing lanes where two roads meet in a straight line: slide across over the next 40 m instead of jumping sideways
+  let sS=Math.min(s0,sEnd-0.5);
+  if(last&&sEnd-sS>30){const d=fwd?e.F:e.B,pc=W.pointAt(d.pts,d.cum,sS),o0=(last.x-pc.x)*(-pc.ty)+(last.y-pc.y)*pc.tx,o1=(P2.x-pc.x)*(-pc.ty)+(P2.y-pc.y)*pc.tx,tdot=(last.tx||pc.tx)*pc.tx+(last.ty||pc.ty)*pc.ty;
+    if(Math.abs(o1-o0)>0.8&&Math.abs(o1-o0)<6&&tdot>0.97){const sT=sS+Math.min(42,(sEnd-sS)*0.6),r=rankOf(e);
+      for(let k=1;k<=10;k++){const t=k/10,ss=sS+(sT-sS)*t,p=W.pointAt(d.pts,d.cum,ss),o=o0+(o1-o0)*t*t*(3-2*t);c.q.push({x:p.x-p.ty*o,y:p.y+p.tx*o,r})}sS=sT}}
+  pushLane(c,e,fwd,lane,sS,sEnd);
   return true;
 }
+function laneDropAhead(e,fwd){if(e.lanes<2)return false;const n=nodes[fwd?e.b:e.a];return!n.edges.some(i=>{const o=edges[i];return o!==e&&o.mw&&o.lanes>=e.lanes})}
 function queueAhead(c,cap){let d=0;for(let i=c.qi;i<c.q.length-1;i++){d+=hypot(c.q[i+1].x-c.q[i].x,c.q[i+1].y-c.q[i].y);if(d>cap)break}return d+(c.q[c.qi]?hypot(c.q[c.qi].x-c.x,c.q[c.qi].y-c.y):0)}
 function followQueue(c){
   if(!c.q.length)return null;
@@ -389,7 +398,7 @@ function spawnTraffic(cop,cx,cy,rmin,rmax){
     const e=ne.e;if(e.bridge&&Math.random()<0.5)continue;if(e.cul&&!cop)continue;
     const fwd=e.oneway?true:Math.random()<0.5;let s=fwd?ne.s:e.len-ne.s;
     const sEnd=e.len-(fwd?e.clearB:e.clearA),sStart=fwd?e.clearA:e.clearB;if(s<sStart+2||s>sEnd-6)continue;
-    const lane=e.lanes>1?(e.mw?(Math.random()<0.75?e.lanes-1:0):Math.floor(Math.random()*e.lanes)):0;const p=lanePt(e,fwd,lane,s);
+    const lane=e.lanes>1?(e.mw?(laneDropAhead(e,fwd)?0:Math.random()<0.75?e.lanes-1:0):Math.floor(Math.random()*e.lanes)):0;const p=lanePt(e,fwd,lane,s);
     if(hypot(p.x-player.x,p.y-player.y)<rmin*0.8&&G.state!=='menu')continue;
     if(carNear(p.x,p.y,9))continue;
     const type=cop?(stars()>=5&&Math.random()<0.35?'transporter':stars()>=3&&Math.random()<0.45?'polsuv':'polizei'):pick(TRAFFIC_MIX);
