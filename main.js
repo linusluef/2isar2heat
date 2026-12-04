@@ -136,6 +136,64 @@ function scream(x,y,female,kind){if(!AC)return;const vol=distVol(x,y)*0.5;if(vol
   const ns=AC.createBufferSource();ns.buffer=noiseBuf;const nf=AC.createBiquadFilter();nf.type='bandpass';nf.frequency.value=2200;const ng=AC.createGain();ng.gain.value=0.12;ns.connect(nf);nf.connect(ng);ng.connect(out);
   let dst=fxBus||master;if(AC.createStereoPanner){const pn=AC.createStereoPanner();pn.pan.value=panOf(x,y);out.connect(pn);pn.connect(dst)}else out.connect(dst);
   o.start(t);vib.start(t);ns.start(t,Math.random());o.stop(t+dur+0.05);vib.stop(t+dur+0.05);ns.stop(t+dur+0.05)}
+/* Human cries rendered offline, sample by sample: a glottal pulse train (with jitter, shimmer, breathiness and the
+   rough, period-doubling "crack" of a real scream) through vocal-tract formant resonators that move from vowel to vowel. */
+const VOW={a:[880,1300,2650,3600],A:[980,1500,2850,3900],e:[560,1900,2600,3500],i:[320,2350,3000,3800],o:[560,920,2450,3400],u:[360,780,2350,3300],h:[700,1400,2600,3600]};
+function cryBuffer(kind,fem,seed,SR){
+  let s=seed*9301+49297;const rnd=()=>{s=(s*9301+49297)%233280;return s/233280};const gauss=()=>{let a=0;for(let i=0;i<4;i++)a+=rnd();return(a-2)*1.7};
+  const r=(a,b)=>a+(b-a)*rnd();
+  // the shape of each kind of cry: pitch curve [t,f0 factor], vowel path, length, roughness, breath, loudness curve
+  const fb=fem?r(1.75,2.1):1;               // women: about an octave up, formants ~15% higher
+  let dur,P,V,rough,breath,att,rel,crack=0,tilt=0.5;
+  if(kind==='fear'){dur=r(0.9,1.5);const p0=r(300,360);P=[[0,p0*0.8],[0.08,p0*1.25],[0.35,p0*r(1.4,1.6)],[0.75,p0*r(1.25,1.45)],[1,p0*r(0.95,1.1)]];
+    V=rnd()<0.5?[[0,'A'],[0.7,'A'],[1,'a']]:[[0,'a'],[0.25,'A'],[0.85,'e'],[1,'e']];rough=r(0.25,0.5);breath=r(0.18,0.3);att=0.05;rel=0.22;crack=r(0.3,0.7);tilt=0.25}
+  else if(kind==='pain'){dur=r(0.32,0.55);const p0=r(230,300);P=[[0,p0*1.35],[0.18,p0*1.55],[0.6,p0*1.1],[1,p0*0.75]];
+    V=rnd()<0.55?[[0,'a'],[0.45,'a'],[1,'u']]:[[0,'A'],[0.6,'a'],[1,'o']];rough=r(0.3,0.55);breath=r(0.2,0.32);att=0.018;rel=0.12;crack=r(0.2,0.6);tilt=0.35}
+  else if(kind==='groan'){dur=r(0.8,1.3);const p0=r(105,135);P=[[0,p0*1.25],[0.2,p0*1.35],[0.7,p0*1.0],[1,p0*0.82]];
+    V=rnd()<0.5?[[0,'o'],[1,'u']]:[[0,'a'],[0.4,'o'],[1,'o']];rough=r(0.35,0.6);breath=r(0.4,0.55);att=0.09;rel=0.35;tilt=0.65}
+  else if(kind==='die'){dur=r(1.0,1.5);const p0=r(220,280);P=[[0,p0*1.4],[0.12,p0*1.5],[0.5,p0*1.05],[1,p0*0.6]];
+    V=[[0,'A'],[0.5,'a'],[1,'o']];rough=r(0.3,0.55);breath=r(0.3,0.45);att=0.04;rel=0.6;crack=r(0.2,0.5);tilt=0.4}
+  else if(kind==='yelp'){dur=r(0.2,0.3);const p0=r(280,340);P=[[0,p0*1.2],[0.3,p0*1.5],[1,p0*1.0]];V=[[0,'A'],[1,'a']];rough=r(0.15,0.35);breath=r(0.25,0.4);att=0.012;rel=0.08;tilt=0.3}
+  else{/* hey */dur=r(0.34,0.5);const p0=r(150,190);P=[[0,p0*1.1],[0.2,p0*1.35],[0.55,p0*1.45],[1,p0*1.05]];V=[[0,'h'],[0.12,'e'],[0.6,'e'],[1,'i']];rough=r(0.1,0.25);breath=r(0.15,0.25);att=0.02;rel=0.1;tilt=0.45}
+  const N=Math.floor(dur*SR),out=new Float32Array(N+Math.floor(0.02*SR));
+  const curve=(C,u)=>{for(let i=0;i<C.length-1;i++)if(u<=C[i+1][0]){const k=(u-C[i][0])/((C[i+1][0]-C[i][0])||1);return C[i][1]+(C[i+1][1]-C[i][1])*k*k*(3-2*k)}return C[C.length-1][1]};
+  const vowelAt=u=>{for(let i=0;i<V.length-1;i++)if(u<=V[i+1][0]){const k=(u-V[i][0])/((V[i+1][0]-V[i][0])||1),q=k*k*(3-2*k),A=VOW[V[i][1]],B=VOW[V[i+1][1]];return A.map((f,j)=>f+(B[j]-f)*q)}return VOW[V[V.length-1][1]]};
+  // formant resonators (parallel), coefficients refreshed every 32 samples
+  const loud=kind==='fear'||kind==='pain'||kind==='yelp';const F=[{y1:0,y2:0,g:1},{y1:0,y2:0,g:loud?0.75:0.62},{y1:0,y2:0,g:loud?0.55:0.34},{y1:0,y2:0,g:loud?0.3:0.16}],BW=[fem?130:110,fem?150:130,200,260];
+  let ph=0,per=1,amp=1,cyc=0,lastG=0,hp=0,hpx=0,wob=0,wobV=0,trem=r(4.5,6.5),tremP=r(0,6);const vib=r(5,7);
+  const ebreath=kind==='hey'?0.12:0;
+  for(let n=0;n<N;n++){const u=n/N,t=n/SR;
+    if((n&31)===0){const fv=vowelAt(u);for(let j=0;j<4;j++){const f=Math.min(SR*0.45,fv[j]*(fem?1.15:1)*(j===0&&kind==='fear'?1.06:1)),rr=Math.exp(-Math.PI*BW[j]*(kind==='fear'?1.3:1)/SR);F[j].b1=2*rr*Math.cos(2*Math.PI*f/SR);F[j].b2=-rr*rr;F[j].a0=(1-rr)*1.6}}
+    // pitch: the shape, a slow wobble (the voice is never steady), vibrato, and per-cycle jitter
+    wobV+=(gauss()*0.6-wob*0.8)/SR*40;wob+=wobV/SR*40;
+    const f0=curve(P,u)*fb*(1+0.035*Math.sin(2*Math.PI*vib*t)+0.03*Math.tanh(wob));
+    ph+=f0/SR/per;let g=0;
+    if(ph>=1){ph-=1;cyc++;per=1+gauss()*0.012*(1+rough);amp=1+gauss()*0.08*(1+rough);   // jitter, shimmer
+      if(crack&&rnd()<rough*0.5)per*=1+(cyc%2?0.18:-0.12)*crack}                         // period doubling: the "crack" of a scream
+    // Rosenberg glottal flow, then its derivative (what radiates from the lips)
+    const Op=0.55,Tc=0.2;const gf=ph<Op?0.5*(1-Math.cos(Math.PI*ph/Op)):ph<Op+Tc?Math.cos(Math.PI/2*(ph-Op)/Tc):0;
+    const sub=1-(rough*0.45)*(cyc%2);g=(gf-lastG)*SR/f0*0.25*amp*sub;lastG=gf;
+    // breath noise, stronger while the glottis is open; at the start of "hey" an h
+    const hOnly=ebreath&&u<ebreath;const noise=(rnd()*2-1)*(breath*(0.35+0.65*gf)+(hOnly?0.9:0));const src=(hOnly?0:g)*(1-tilt*0.3)+noise*0.55;
+    let y=0;for(const q of F){const v=q.a0*src+q.b1*q.y1+q.b2*q.y2;q.y2=q.y1;q.y1=v;y+=v*q.g}
+    // envelope: quick strained onset, a slight tremor, and a falling, breathy end
+    const env=Math.min(1,t/att)*(u>1-rel/dur?Math.pow(Math.max(0,(1-u)/(rel/dur)),1.3):1)*(1+0.12*Math.sin(2*Math.PI*trem*t+tremP));
+    y*=env;hp=0.985*(hp+y-hpx);hpx=y;out[n]=hp}
+  // level, then a little strain (soft saturation) on the loud cries only
+  let m=0;for(let i=0;i<out.length;i++)m=Math.max(m,Math.abs(out[i]));const dr=kind==='fear'?1.5:kind==='pain'||kind==='yelp'?1.25:kind==='die'?1.1:0.6,tn=Math.tanh(dr);
+  if(m>0)for(let i=0;i<out.length;i++)out[i]=0.9*Math.tanh(dr*out[i]/m)/tn;
+  return out}
+// a bank of cries per kind and voice (men / women), rendered a few at a time once the sound is running
+const CRY={},CRY_KINDS=['fear','pain','groan','die','yelp','hey'];let cryQ=null;
+function cryBank(){if(cryQ||!AC)return;cryQ=[];for(let v=0;v<5;v++)for(const k of CRY_KINDS)for(const f of[0,1])cryQ.push([k,f,v*31+(f?7:3)+CRY_KINDS.indexOf(k)*101]);
+  const SR=22050;const step=()=>{for(let n=0;n<3&&cryQ.length;n++){const[k,f,seed]=cryQ.shift();const d=cryBuffer(k,f,seed,SR);const b=AC.createBuffer(1,d.length,SR);b.getChannelData(0).set(d);(CRY[k+f]=CRY[k+f]||[]).push(b)}if(cryQ.length)setTimeout(step,40)};setTimeout(step,200)}
+IH.cry=(...a)=>cry(...a);const cryLast={};
+function cry(kind,x,y,female,delay){if(!AC)return;cryBank();const L=CRY[kind+(female?1:0)];if(!L||!L.length){if(kind!=='hey'&&kind!=='groan')scream(x,y,female,kind==='yelp'?'pain':kind==='groan'?'pain':kind);return}
+  const vol=distVol(x,y)*(kind==='groan'?0.42:kind==='hey'?0.5:0.62);if(vol<0.03)return;const t=AC.currentTime+(delay||0);
+  let i=Math.floor(Math.random()*L.length);if(L.length>1&&i===cryLast[kind+female])i=(i+1)%L.length;cryLast[kind+female]=i;
+  const src=AC.createBufferSource();src.buffer=L[i];src.playbackRate.value=0.93+Math.random()*0.14;
+  const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2200+vol*14000;const g=AC.createGain();g.gain.value=vol;src.connect(lp);lp.connect(g);
+  const dst=fxBus||master;if(AC.createStereoPanner){const pn=AC.createStereoPanner();pn.pan.value=panOf(x,y);g.connect(pn);pn.connect(dst)}else g.connect(dst);src.start(t)}
 let shoutT=0;
 function shout(txt,x,y,female,urgent){try{if(IH.settings.muted||!window.speechSynthesis||G.cut)return;const now=performance.now()/1000;if(now-shoutT<(urgent?1.2:2.6))return;const vol=x===undefined?0.8:distVol(x,y);if(vol<0.12)return;
     if(speechSynthesis.speaking||speechSynthesis.pending){if(!urgent)return;speechSynthesis.cancel()}shoutT=now;
@@ -145,16 +203,16 @@ const LINES={flee:['Hilfe!','Lauft!','Weg hier!','Oh mein Gott!','Polizei! Hilfe
   cop:['Polizei! Stehen bleiben!','Hände hoch!','Keine Bewegung!','Stehen bleiben!','Sie sind festgenommen!'],bump:['Hey!','Pass doch auf!','Entschuldigung!','Obacht!']};
 const pedPrev=new WeakMap();let crowdG=null,crowdT=0,voiceCD=0,bellNext=-1;
 function voicesTick(dt){
-  if(!AC||G.state!=='play'||G.paused)return;const lis=IH.cam.target||{x:0,y:0};voiceCD-=dt;let crowd=0;
+  if(!AC||G.state!=='play'||G.paused)return;if(!cryQ)cryBank();const lis=IH.cam.target||{x:0,y:0};voiceCD-=dt;let crowd=0;
   for(const p of S.peds){const d=Math.abs(p.x-lis.x)+Math.abs(p.y-lis.y);if(d>60){pedPrev.set(p,p.state);continue}if(d<28&&(p.state==='walk'||p.state==='idle'))crowd+=p.act==='talk'?2:p.act==='call'?1.5:0.35;
     const prev=pedPrev.get(p);pedPrev.set(p,p.state);if(prev===undefined||prev===p.state)continue;const fem=(typeof p.id==='number'?p.id:0)%2===1&&p.kind==='civ';
-    if(p.state==='flee'&&prev!=='flee'&&voiceCD<=0&&Math.random()<0.55){voiceCD=0.9;if(Math.random()<0.55)scream(p.x,p.y,fem,'fear');else shout(LINES.flee[Math.floor(Math.random()*LINES.flee.length)],p.x,p.y,fem,true)}
-    else if(p.state==='down'&&prev!=='down'&&prev!=='dead'){scream(p.x,p.y,fem,'pain')}
-    else if(p.state==='dead'&&prev!=='dead'&&prev!=='down'){scream(p.x,p.y,fem,'die')}}
+    if(p.state==='flee'&&prev!=='flee'&&voiceCD<=0&&Math.random()<0.6){voiceCD=0.7;cry(Math.random()<0.75?'fear':'yelp',p.x,p.y,fem,Math.random()*0.25)}
+    else if(p.state==='down'&&prev!=='down'&&prev!=='dead'){cry('pain',p.x,p.y,fem);if(Math.random()<0.6)cry('groan',p.x,p.y,fem,0.9+Math.random()*1.2)}   // hit: a cry, then often a groan
+    else if(p.state==='dead'&&prev!=='dead'&&prev!=='down'){cry(Math.random()<0.5?'die':'pain',p.x,p.y,fem)}}
   // cops on foot shout at you when they are close
   if(S.stars()>0&&voiceCD<=0){for(const p of S.peds){if(p.kind!=='cop'||p.mil||p.state==='dead'||p.state==='down')continue;const d=Math.hypot(p.x-P.x,p.y-P.y);if(d<22&&Math.random()<dt*0.35){voiceCD=4;shout(LINES.cop[Math.floor(Math.random()*LINES.cop.length)],p.x,p.y,false,false);break}}}
   // near misses: a car (yours) races past someone on the pavement
-  const c=P&&P.inCar;if(c&&Math.abs(c.vf||0)>12&&voiceCD<=0){for(const p of S.peds){if(p.kind!=='civ'||p.state!=='walk')continue;const d=Math.hypot(p.x-c.x,p.y-c.y);if(d<3.2&&Math.random()<0.4){voiceCD=3;shout(LINES.near[Math.floor(Math.random()*LINES.near.length)],p.x,p.y,(p.id|0)%2===1,false);break}}}
+  const c=P&&P.inCar;if(c&&Math.abs(c.vf||0)>12&&voiceCD<=0){for(const p of S.peds){if(p.kind!=='civ'||p.state!=='walk')continue;const d=Math.hypot(p.x-c.x,p.y-c.y);if(d<3.2&&Math.random()<0.4){voiceCD=3;const fm=(p.id|0)%2===1;if(Math.random()<0.6)cry(Math.random()<0.5?'hey':'yelp',p.x,p.y,fm);else shout(LINES.near[Math.floor(Math.random()*LINES.near.length)],p.x,p.y,fm,false);break}}}
   // a murmur of voices where many people stand together (squares, markets)
   if(!crowdG){const mk=()=>{const g=AC.createGain();g.gain.value=0;return g};crowdG=mk();crowdG.connect(master);
     for(const[f,r]of[[520,3.1],[880,4.7],[1350,5.9],[2300,3.7],[700,6.6]]){const ns=AC.createBufferSource();ns.buffer=noiseBuf;ns.loop=true;ns.playbackRate.value=0.8+Math.random()*0.3;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=f;bp.Q.value=6;

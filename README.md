@@ -278,7 +278,7 @@ These work in the global lobby with other players, and alone (offline or nobody 
   - **Open hangar:** the hangar is open at the front. You can walk, drive and taxi in and out, and the roof hides while you are inside so you can see your jet. From above you can land on its roof.
   - **Replacements:** if one is destroyed, or you leave it somewhere, a new one is waiting the next time you come back.
   - **Safe zone:** the hangar door is a safe place like your homes, but you can't live there.
-- **Flying:** three aircraft at the airport can be flown:
+- **Flying:** every aircraft at the airport can be flown:
 
   | Aircraft | Where |
   |---|---|
@@ -287,6 +287,11 @@ These work in the global lobby with other players, and alone (offline or nobody 
   | Kampfjet | In the shelters of the air base (Fliegerhorst) |
   | Turboprop | On the apron next to Terminal 1 |
   | Passagierjet | At the east end of the apron |
+  | Passagierjets and Großraumjets | At every gate of the terminals (ten airliners, the big ones as Großraumjet) |
+  | Scheduled airliners | Wherever one is rolling on the ground: walk up to it while it taxis or waits and tap Einsteigen to take it over |
+
+  - **Stealing:** an aircraft that isn't yours (a mission plane or your own hangar jet excepted) brings the airport police: one star for taking a parked aircraft, two for taking over an airliner with its passengers on board. The hijacked flight is missing from the schedule until its next turn.
+  - **Pushback:** the airliners at the gates stand nose-in at the terminal. Hold the brake to roll back (pushback), then turn and taxi out. A message reminds you when you get in.
 
   - **Get in:** walk up to the aircraft and tap Einsteigen.
   - **Gas and brake:** use the pedals exactly as in a car. The aircraft speeds up smoothly while you hold gas, keeps its speed when you let go, and slows down with the brake.
@@ -318,7 +323,8 @@ These work in the global lobby with other players, and alone (offline or nobody 
   - **Missions and pick-ups ignore aircraft:** phone booths, story and job targets, packages, health and weapon pick-ups, shops, garages and race checkpoints only react on foot or in a car, motorbike or other ground vehicle. Flying over them does nothing.
   - **Online:** other players see your aircraft at its real height.
 - **Autobahn (A99 and A92):** a motorway runs around the east and south of the city: it comes from the north past Bogenhausen, passes **under the Erdinger Landstraße on a bridge** (the Landstraße rises on ramps onto the bridge deck; cars up there and cars on the Autobahn below don't touch each other; on the ramps, like on the Monopteros hill, cars tilt with the slope), has an interchange with slip roads up to the Landstraße right after it, runs south, then west along the southern edge to the Westend. At the Autobahndreieck east of Giesing the **A92** branches off with two curved slip roads towards Garching and the air base, and ends at a **T-junction with traffic lights** on the Fliegerhorststraße. In the south-east the Autobahn bends round in one smooth, wide curve.
-  - **Exits like in real life:** at Bogenhausen, Haidhausen, Giesing, Sendling and the Westend the town road forks into two smoothly curved one-way slip roads. They run alongside the Autobahn and merge in (or leave it) at a shallow angle: you leave before the junction and join after it, as with right-hand traffic (blue "Ausfahrt" signs above them). No zebra crossings or traffic lights out there. No road crosses the Autobahn on the flat any more.
+  - **Exits like in real life (interchanges with a bridge):** at Bogenhausen, Haidhausen, Giesing, Sendling and the Westend the town road now crosses the Autobahn on a bridge. On **each** side two one-way slip roads run alongside the Autobahn: they meet the bridge road at a right-angled junction and merge in (or leave it) at a long, shallow angle. Each direction has its own slip roads on its own side, so you never cross the other carriageway: you leave before the junction and join after it, as with right-hand traffic. Coming from town and heading the other way, you simply drive over the bridge and take the slip road on the far side. No zebra crossings or traffic lights out there.
+  - **Bridges over the Autobahn:** a concrete deck with a raised edge and steel railings, a pier with three round columns on the central reserve, concrete abutments with stone paving in front of them, and grassed embankments on the approach ramps.
   - Two lanes in each direction and a bridge over the Isar. The **guard rails and the concrete barrier in the middle are solid**: you crash into them instead of driving through. They only have gaps where a slip road joins.
   - No pedestrians and no traffic lights, and the traffic there drives about twice as fast as in town. It is the quickest way around Munich.
   - **Autobahn traffic drives sensibly:** cars keep to their carriageway and their lane, mostly drive in the right lane (the left one is for faster cars), only take an exit from the right lane, never turn or U-turn across the middle, and brake in good time before the bends and the end of the A92. Where the Autobahn runs off the edge of the map, cars simply drive on out of it. Cars joining from a slip road wait for a gap.
@@ -524,6 +530,25 @@ The map is now twice as long. South of the city lies the Voralpenland, and beyon
 
 ## Graphics and performance
 
+- **Roofs in the Tegernsee valley:** looking up from below, you could see through the roof overhangs of the houses (at the eaves and above the gable ends) to the sky. The roofs now have a wooden underside, so they look solid from every angle.
+- **Streets up close:** the road edges are sharp now.
+  - **Kerbstones:** every street with pavements has a real raised granite kerb along both edges, with a face towards the road and a bevel down to the pavement.
+  - **Close-up detail:** the ground gets fine detail that matches the surface: stone grain in the asphalt, joints and slightly different shades on the paving slabs (in the same grid as the pattern further away), and blades of grass with the odd daisy and buttercup on lawns. The detail fades out with distance, so nothing shimmers far away.
+- **Grass and meadows:** tufts of grass and wild flowers (white, yellow, purple, pink) grow on lawns, in parks and on the meadows around the camera, thicker close by. On fields the grass stands taller and drier. They are left out when you look from high up.
+- **Car lights:** the lights of the limousine, sports car and the other cars sit flush in the body now instead of standing out in front of it.
+  - Each light sits on one flat part of the nose or tail.
+  - Headlights and tail lights come as clusters with a dark frame and the amber indicator beside the lens.
+  - Vans and trucks got flatter lights too.
+- **The Isar and its bridges:** the river now runs between stone embankment walls, about 3 m below the streets.
+  - The bridges are real stone bridges: arches on piers with pointed cutwaters, stone parapets with a coping and pillars every 8 m. The parapets are solid, so you can no longer drive or walk off the side of a bridge.
+  - You can still swim in the Isar. You drop down to the water, and you climb out at the bank.
+- **Dead ends:**
+  - **Turning circles:** these used to sit in the middle of the through road where a town street meets an Autobahn exit road. They are gone; only the real cul-de-sacs keep one.
+  - **Map edge:** streets that run off the edge of the map now carry on out of town. Traffic drives out there instead of turning round.
+  - **Cul-de-sacs:** through traffic no longer goes into them, so you no longer see cars making U-turns across the street.
+- **Oncoming cars on sharp bends:** they no longer both stop for each other.
+- **A99 slip road at the Erdinger Landstraße:** the western one now really joins the road. Before, it stopped a few metres short.
+
 - **No more flickering surfaces (LMU and stations):** where two surfaces lay in exactly the same place, the screen could not decide which one to draw and they flickered.
   - **LMU:** the arched façades now sit clear of the stone base, and the cornice and roof sit on top of the parapet instead of inside it.
   - **Hauptbahnhof:** the platform edge lines, the roof over the entrance halls and the concourse roof no longer share faces with the platforms and front buildings. The HAUPTBAHNHOF lettering on the concourse hangs just in front of the glass.
@@ -618,7 +643,10 @@ The map is now twice as long. South of the city lies the Voralpenland, and beyon
     - Horns are two-tone and brassy.
     - Tyres squeal when you skid.
   - **Voices:**
-    - People scream when they run in panic, cry out when they are hit, and some shout "Hilfe!" or "Lauft!".
+    - **Screams that sound human:** every cry is now made like a real voice. It has a vocal-cord pulse with the small irregularities of a real voice, breath noise, and the rough "crack" of a scream. The mouth shape glides from vowel to vowel ("aaah", "au!", "ooh").
+      - Six kinds: panic screams, short yelps, pain cries when someone is hit, a groan afterwards while lying on the ground, a fading last cry, and a startled "hey!".
+      - Each kind comes in several variants, for men and women, played at slightly different pitch, so you rarely hear the same one twice in a row.
+      - People running in panic only scream now; the computer voice is no longer used for them. Near misses get a "hey!" or a yelp more often than a spoken line.
     - Police on foot shout "Polizei! Stehen bleiben!" or "Hände hoch!".
     - Racing past someone on the pavement gets you a "Pass auf, du Depp!".
     - Spoken lines in the game (like an owner shouting after his stolen car) are now said out loud.

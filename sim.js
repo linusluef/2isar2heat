@@ -36,6 +36,7 @@ const CT={
   regio:{len:27,wid:3.2,ht:7.5,max:115,acc:10,turn:1,hp:280,mass:12,name:'Turboprop',plane:{cls:'regio',vr:34,max:115,acc:12,climb:10,turn:0.44,gturn:0.5}},
   kampfheli:{len:11,wid:2.8,ht:3.4,max:46,acc:10,turn:1,hp:380,mass:4,name:'Kampfhubschrauber',plane:{cls:'heli',heli:true,armed:true,vr:0,max:46,acc:10,climb:11,turn:1.9,gturn:1.9}},
   jet:{len:38,wid:4.2,ht:11.5,max:185,acc:12,turn:1,hp:420,mass:25,name:'Passagierjet',plane:{cls:'narrow',vr:48,max:185,acc:15,climb:14,turn:0.34,gturn:0.36}},
+  widebody:{len:64,wid:6,ht:17,max:178,acc:10,turn:1,hp:620,mass:45,name:'Großraumjet',plane:{cls:'wide',vr:47,max:178,acc:11,climb:11,turn:0.26,gturn:0.3}},
   privatjet:{len:15,wid:2.4,ht:4.4,max:150,acc:14,turn:1,hp:240,mass:6,name:'Privatjet',plane:{cls:'bizjet',vr:38,max:150,acc:17,climb:16,turn:0.58,gturn:0.85}},
   kampfjet:{len:15.5,wid:3,ht:4.6,max:250,acc:26,turn:1,hp:320,mass:9,name:'Kampfjet',plane:{cls:'fighter',vr:52,max:250,acc:30,climb:34,turn:1.05,gturn:0.8,armed:true,gun:true}},
   // boats on the Tegernsee (from the boat hire in Tegernsee and Rottach); the passenger ship runs between the landing stages
@@ -127,6 +128,7 @@ function startOnEdge(c,e,fwd,s,lane){
 const allowedFrom=(e,nid)=>!e.oneway||e.a===nid;
 function appendNext(c){
   const tl=c.tail;if(!tl)return false;const n=nodes[tl.n];
+  if(n.mapExit&&c.driver==='ai'&&!c.cop&&!c.mission){c.exiting=true;return false}   // the street runs on out of town: drive out instead of turning round
   let opts=n.edges.map(i=>edges[i]).filter(e=>allowedFrom(e,n.id)&&(e!==tl.e||n.deg===1));
   if(!opts.length)opts=n.edges.map(i=>edges[i]).filter(e=>allowedFrom(e,n.id));
   if(!opts.length)return false;
@@ -593,7 +595,7 @@ function airlinerDown(pl,mine){if(pl.down)return;const F=FLIGHTS.find(f=>planes[
   const w=makeCar(pl.type==='regio'?'regio':'jet',pl.x,pl.y,pl.a,{parked:false});w.dead=true;w.hp=0;w.driver=null;w.wreck=true;w.cls=pl.type;w.liv=pl.liv;w.z=pl.z;w.vz=pl.z>3?-2:0;w.spd=Math.min(70,pl.spd||0);w.air=pl.z>3;w.fire=0;cars.push(w);
   explosion(pl.x,pl.y,mine,undefined,pl.z);explosion(pl.x+Math.cos(pl.a)*8,pl.y+Math.sin(pl.a)*8,false,undefined,pl.z);
   if(mine){G.heat=Math.max(G.heat,4.05);G.lastSeen=0;G.lkx=player.x;G.lky=player.y;emit('banner','Flugzeug abgeschossen!','Großfahndung – die Polizei kommt mit allem','#ff4136');emit('net','pldown',{x:+pl.x.toFixed(1),y:+pl.y.toFixed(1),p:planes.indexOf(pl)})}}
-IH.sim_pldown=i=>{const pl=planes[i];if(pl&&pl.vis&&!pl.down)airlinerDown(pl,false)};
+IH.sim_planes=()=>planes;IH.sim_pldown=i=>{const pl=planes[i];if(pl&&pl.vis&&!pl.down)airlinerDown(pl,false)};
 // keyframes [t, x, y, z, ease]; ease: 0 linear, 1 accelerate, 2 decelerate
 const FLIGHTS=[
   // departure on 26L: taxi from the apron, roll west, climb hard and turn north well before the city
@@ -607,6 +609,7 @@ function planeTick(dt){
   const now=Date.now()/1000;
   for(const F of FLIGHTS){const pl=planes[F.p];const t=((now-F.off)%F.per+F.per)%F.per;const p=kfAt(F.kf,t);
     if(pl.down){if(Math.floor((now-F.off)/F.per)!==pl.downCycle){pl.down=false;pl.warned=false;pl.hp=PLDIM[pl.type].hp}else{pl.vis=false;continue}}   // shot down: back with the next flight
+    if(pl.stolenCycle!==undefined){if(Math.floor((now-F.off)/F.per)!==pl.stolenCycle)pl.stolenCycle=undefined;else{pl.vis=false;continue}}   // hijacked: the next flight comes on time
     if(!p){pl.vis=false;continue}
     const q=kfAt(F.kf,Math.min(t+0.4,F.kf[F.kf.length-1][0]))||p,q0=kfAt(F.kf,Math.max(t-0.4,0))||p;
     const dx=q[0]-q0[0],dy=q[1]-q0[1],dz=q[2]-q0[2],hv=Math.hypot(dx,dy);
@@ -814,7 +817,7 @@ function nearestCarFor(x,y,maxD){let best=null,bd=maxD;
   for(const c of cars){if(c.dead||c.sink||!c.t.plane||c.air||(c.z||0)<=1||c.driver)continue;const d=hypot(x-c.x,y-c.y);if(d<c.t.len/2+24){const q=c.gq||(c.gq=groundNear(c.x,c.y));if(q&&hypot(q.x-x,q.y-y)<9){best=c;bd=Math.min(bd,maxD*0.95)}}}
   for(const c of cars){if(c.dead||c.sink||(c.z||0)>1)continue;const dx=x-c.x,dy=y-c.y,lim=c.t.len/2+7;if(Math.abs(dx)>lim||Math.abs(dy)>lim)continue;const ca=Math.cos(c.a),sa=Math.sin(c.a);const u=dx*ca+dy*sa,v=-dx*sa+dy*ca;const cu=clamp(u,-c.t.len/2,c.t.len/2),cv=clamp(v,-c.t.wid/2,c.t.wid/2);const d=hypot(u-cu,v-cv);if(d<bd){bd=d;best=c}}return best}
 /* ---------- riding along with other online players (whoever gets in first drives) ---------- */
-const SEATS={ruderboot:2,elektroboot:4,motorboot:4,segelboot:3,schiff:40,motorrad:1,sport:1,super:1,transporter:2,bierlaster:1,krankenwagen:2,feuerwehr:4,bus:14,polsuv:4,cessna:3,regio:24,jet:40};
+const SEATS={ruderboot:2,elektroboot:4,motorboot:4,segelboot:3,schiff:40,motorrad:1,sport:1,super:1,transporter:2,bierlaster:1,krankenwagen:2,feuerwehr:4,bus:14,polsuv:4,cessna:3,regio:24,jet:40,widebody:60,privatjet:8};
 const seatCount=c=>SEATS[c.type]||3;
 function seatPos(c,s){const L=c.t.len,Wd=c.t.wid;if(c.t.bike)return[-0.45,0];if(s===0)return[L*0.05,Wd*0.25];const row=Math.floor((s+1)/2),side=s%2?1:-1;return[L*0.05-row*Math.min(1.1,L/(seatCount(c)+2)),side*Wd*0.25]}
 function ridersOf(peer){const out=[];const N=IH.net;if(!N||!N.peers)return out;for(const p of N.peers.values())if(p.mode==='r'&&p.rd===peer)out.push(p);return out}
@@ -844,10 +847,19 @@ function enterExit(){
     }
     emit('toast','Hier kannst du nicht aussteigen');return;
   }
+  // an airliner rolling on the ground (taxiing, waiting at the stand): walk up to it and take it over
+  {const pl=hijackable(player.x,player.y);if(pl){hijack(pl);return}}
   const c=nearestCarFor(player.x,player.y,2.2);if(!c)return;
   if(c.parked&&!c.driver&&!c.saved&&!c.home&&!c.depot&&!c.dead&&!c.t.plane&&!c.open){if(!player.breakIn){player.breakIn={c,t:c.t.bike?0.5:1.1,T:c.t.bike?0.5:1.1,x:player.x,y:player.y};sfx('door',0.5)}return}
   takeCar(c);
 }
+function hijackable(x,y){for(const pl of planes){if(!pl.vis||pl.down||pl.z>0.5||(pl.spd||0)>14)continue;const D=PLDIM[pl.type],c=Math.cos(pl.a),s2=Math.sin(pl.a),rx=x-pl.x,ry=y-pl.y,u=rx*c+ry*s2,v=-rx*s2+ry*c;
+    if(Math.abs(u)<D.len/2+2&&Math.abs(v)<D.r+3.5)return pl}return null}
+function hijack(pl){const F=FLIGHTS.find(f=>planes[f.p]===pl);pl.stolenCycle=F?Math.floor((Date.now()/1000-F.off)/F.per):0;pl.vis=false;
+  const c=makeCar(pl.type==='wide'?'widebody':pl.type==='regio'?'regio':'jet',pl.x,pl.y,pl.a,{parked:false,color:'#f4f5f7'});c.liv=pl.liv;c.z=0;c.spd=Math.min(8,pl.spd||0);c.vx=Math.cos(pl.a)*c.spd;c.vy=Math.sin(pl.a)*c.spd;cars.push(c);
+  stealPlane(c,'Flugzeug gekapert',2);c.parked=false;c.driver='player';player.inCar=c;sfx('door');emit('carchange')}
+// taking an aircraft that is not yours: the airport police are after you (not on a mission, and not your own hangar plane)
+function stealPlane(c,txt,lvl){if(c.home||c.saved||c.mission||(mission.active&&mission.data&&mission.data.car===c))return;lvl=lvl||1;if(stars()<lvl){G.heat=Math.max(G.heat,lvl+0.05);G.lastSeen=0;G.lkx=player.x;G.lky=player.y}stats.cars++;emit('toast',txt+' – die Flughafenpolizei ist alarmiert')}
 function takeCar(c){
   if(c.driver==='ai'||c.driver==='cop'||c.driver==='copIdle'){
     if(c.driver!=='copIdle'){const ped=makePed(c.x,c.y,c.cop?'cop':'civ');const ca=Math.cos(c.a),sa=Math.sin(c.a);ped.x=c.x+sa*(c.t.wid/2+0.9);ped.y=c.y-ca*(c.t.wid/2+0.9);
@@ -856,6 +868,8 @@ function takeCar(c){
       if(c.cop){ped.state='down';ped.downT=1.5}else if(!c.t.bike&&Math.random()<0.35){ped.state='reclaim';ped.target=c;ped.reT=0}else{ped.state='flee';ped.fleeT=6;ped.fx=c.x;ped.fy=c.y}peds.push(ped)}
     stats.cars++;emit('toast',c.cop?'Streifenwagen geknackt':'Auto geknackt');
   }
+  if(c.t.plane&&c.flyId&&!c.stolenOnce){c.stolenOnce=true;stealPlane(c,c.t.plane.heli?'Hubschrauber gestohlen':'Flugzeug gestohlen')}
+  if(c.t.plane&&c.flyId&&/^s\d/.test(c.flyId)&&!c.air&&!c.toldPush){c.toldPush=1;setTimeout(()=>emit('toast','Nase am Terminal: erst mit der Bremse zurückrollen (Pushback), dann wenden'),1800)}
   c.parked=false;c.driver='player';c.pursuit=false;c.siren=false;c.q=[];c.route=null;player.inCar=c;sfx('door');emit('carchange');if((c.z||0)>1){emit('toast','Übers Treppenhaus rauf aufs Dach');IH.cam.snap=true}
   if(c.saved)c.saved=false;
 }
@@ -916,13 +930,13 @@ function updatePlayer(dt){
     const sprinting=wantSprint&&player.stam>0.03&&!player.breakIn;player.sprinting=sprinting;
     player.stam=clamp(player.stam+(sprinting?-dt/5.5:dt/7),0,1);
     if(player.breakIn)mm=0;
-    player.swim=at(player.x,player.y)===TY.WATER;player.deep=player.swim&&[[1.6,0],[-1.6,0],[0,1.6],[0,-1.6]].every(([u,v])=>at(player.x+u,player.y+v)===TY.WATER);   // near the shore you wade
+    player.swim=at(player.x,player.y)===TY.WATER;player.deep=player.swim&&((W.waterY&&W.waterY(player.x,player.y)<-1)||[[1.6,0],[-1.6,0],[0,1.6],[0,-1.6]].every(([u,v])=>at(player.x+u,player.y+v)===TY.WATER));   // the Isar runs between walls: deep right away   // near the shore you wade
     const sp=player.stun>0?0:(player.swim?(player.deep?(sprinting?3.4:2.3):3.2):(sprinting?9.8:6.6))*Math.min(1,mm*1.15);
     player.vx=lerp(player.vx,mx*sp,1-Math.exp(-14*dt));player.vy=lerp(player.vy,my*sp,1-Math.exp(-14*dt));
     movePed(player,player.vx*dt,player.vy*dt,false);
     const msp=hypot(player.vx,player.vy);if(mm>0.1)player.a=Math.atan2(my,mx);if(msp>0.3)player.anim+=dt*gaitW(msp);player.spdNow=msp;
     if(player.swim&&!player.toldSwim){player.toldSwim=1;emit('toast','Du schwimmst – raus geht es am Ufer, an einer Treppe oder an einem Steg');sfx('splash',0.6,player.x,player.y)}
-    if(player.swim&&player.deep&&msp>0.5&&Math.random()<0.07)water(player.x-Math.cos(player.a)*0.5,player.y-Math.sin(player.a)*0.5,0.05,false);
+    if(player.swim&&player.deep&&msp>0.5&&Math.random()<0.07)water(player.x-Math.cos(player.a)*0.5,player.y-Math.sin(player.a)*0.5,(W.waterY?W.waterY(player.x,player.y):0)+0.05,false);
   }
   const fireKey=(input.fire||k.Space)&&!(player.swim&&!player.inCar);
   if(fireKey&&player.fireCD<=0&&!player.breakIn){
@@ -1160,6 +1174,7 @@ function findConflict(c){
     for(let i=1;i<my.length;i++){if(best&&i>=best.i)break;const m=my[i];
       for(let j=0;j<op.length;j++){const q=op[j];const ddx=q.x-m.x,ddy=q.y-m.y;if(ddx*ddx+ddy*ddy>9)continue;
         const cs=m.dx*q.dx+m.dy*q.dy;if(cs>0.985||cs<-0.94)continue;   // same lane ahead/behind or oncoming in its own lane: not a crossing
+        if(cs<-0.45&&ddx*ddx+ddy*ddy>3.3)continue;   // oncoming round a bend: the lanes come closer there, but they do not cross
         const dtm=m.t-q.t;let yieldIt=false;
         if(siren)yieldIt=dtm>-2.5;
         else if(q.h&&dtm>-1.4)yieldIt=true;   // it stands (or will stand) there
@@ -1928,7 +1943,7 @@ function update(dt){
     if(c===player.inCar||c.mission||c.saved||c.depot||c.keep)continue;
     const d=hypot(c.x-f.x,c.y-f.y);
     if((c.driver==='ai'||c.driver==='cop'||c.driver==='block'||c.driver==='tank')&&d>360)cars.splice(i,1);
-    else if(c.driver==='ai'&&((c.wait>20&&d>90)||(c.gone&&d>60)))cars.splice(i,1);
+    else if(c.driver==='ai'&&((c.wait>20&&d>90)||(c.gone&&d>60)||(c.exiting&&c.qi>=c.q.length-2)))cars.splice(i,1);
     else if((c.dead||(!c.parked&&!c.driver))&&d>420)cars.splice(i,1);
   }
   let traffic=0;for(const c of activeCars)if(c.driver==='ai'&&!c.cop)traffic++;

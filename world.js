@@ -151,7 +151,7 @@ fillPoly(riverPoly(0),set(TY.WATER));
 const ISL=islandPoly();fillPoly(ISL,set(TY.PLAZA));
 const lakes=[ellipse(680,150,40,20,28),ellipse(255,262,55,16,28)];
 for(const l of lakes)fillPoly(l,set(TY.WATER));
-draw.water.push({outer:riverPoly(0),holes:[ISL]});for(const l of lakes)draw.water.push({outer:l,holes:[]});
+draw.water.push({outer:riverPoly(0),holes:[ISL],river:true});for(const l of lakes)draw.water.push({outer:l,holes:[]});
 draw.zones.push({t:'bank',pts:riverPoly(14)});
 // the Tegernsee, the Mangfall flowing out of it at Gmund, and the Isar coming down from the south-west
 const LAKE=catmull([[985,2560],[1040,2575],[1085,2620],[1120,2690],[1150,2770],[1180,2840],[1205,2900],[1195,2955],[1185,3040],[1180,3120],[1175,3200],[1168,3280],[1162,3350],[1172,3405],
@@ -281,7 +281,7 @@ function buildGraph(){
   for(const list of hash.values()){
     for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
       const A=segs[list[i]],B=segs[list[j]];
-      if(roads[A.ri].over===roads[B.ri].name||roads[B.ri].over===roads[A.ri].name)continue;   // a bridge: no junction
+      if(overs(roads[A.ri]).includes(roads[B.ri].name)||overs(roads[B.ri]).includes(roads[A.ri].name))continue;   // a bridge: no junction
       if(A.ri===B.ri){const r=roads[A.ri];const n=r.pts.length-1;const d=Math.abs(A.i-B.i);if(d<=1||(r.closed&&d===n-1))continue}
       const key=list[i]<list[j]?list[i]*100000+list[j]:list[j]*100000+list[i];if(seen.has(key))continue;seen.add(key);
       const px=A.a[0],py=A.a[1],rx=A.b[0]-px,ry=A.b[1]-py,qx=B.a[0],qy=B.a[1],sx=B.b[0]-qx,sy=B.b[1]-qy;
@@ -296,7 +296,9 @@ function buildGraph(){
   roads.forEach((r,ri)=>{if(r.closed)return;for(const end of[0,r.pts.length-1]){const p=r.pts[end];let best=null;
     const k0x=Math.floor(p[0]/CS),k0y=Math.floor(p[1]/CS);
     for(let y=k0y-1;y<=k0y+1;y++)for(let x=k0x-1;x<=k0x+1;x++){const l=hash.get(y*1000+x);if(!l)continue;for(const si of l){const s=segs[si];if(s.ri===ri||(roads[s.ri].own&&!r.own))continue;const dx=s.b[0]-s.a[0],dy=s.b[1]-s.a[1],L2=dx*dx+dy*dy||1;const t=clamp(((p[0]-s.a[0])*dx+(p[1]-s.a[1])*dy)/L2,0,1);const qx=s.a[0]+dx*t,qy=s.a[1]+dy*t;const d=hypot(qx-p[0],qy-p[1]);if(d<7&&(!best||d<best.d))best={d,s,t,qx,qy}}}
-    if(best&&best.d>0.5){roads[best.s.ri].splits.push({s:best.s.i+best.t,x:best.qx,y:best.qy});r.pts[end]=[best.qx,best.qy];r.splits.push({s:end,x:best.qx,y:best.qy})}}});
+    if(best&&best.d>0.5){roads[best.s.ri].splits.push({s:best.s.i+best.t,x:best.qx,y:best.qy});r.pts[end]=[best.qx,best.qy];r.splits.push({s:end,x:best.qx,y:best.qy})}
+    // an end lying right on the other road (closer than half a metre) but missed by the crossing test: join it there too (the A99 slip road at the Erdinger Landstraße)
+    else if(best&&r.ramp&&!roads[best.s.ri].splits.some(q=>Math.hypot(q.x-best.qx,q.y-best.qy)<2)){roads[best.s.ri].splits.push({s:best.s.i+best.t,x:best.qx,y:best.qy});r.pts[end]=[best.qx,best.qy];r.splits.push({s:end,x:best.qx,y:best.qy})}}});
   roads.forEach(r=>{const n=r.pts.length-1;r.splits.push({s:0,x:r.pts[0][0],y:r.pts[0][1]},{s:n,x:r.pts[n][0],y:r.pts[n][1]})});
   // nodes
   const nodes=[],NH=new Map(),NC=6;
@@ -328,18 +330,26 @@ road('A99 Anschluss West',smoothPts([[1272,600],[1266,575],[1250,548],[1228,517.
 // A92 joins the A99 with two curved branches (an "Autobahndreieck") and ends at the Fliegerhorststraße
 road('A92',[[1330,1062],[1400,1064],[1560,1064],[1753,1064]],{w:15,lanes:2,walk:0,country:true,own:true,motorway:true,step:12});
 road('A92 Dreieck Nord',smoothPts([[1330,1062],[1305,1052],[1285,1035],[1272,1005]],3),{w:9,country:true,own:true,walk:0,ramp:true});road('A92 Dreieck Süd',smoothPts([[1330,1062],[1305,1072],[1285,1089],[1272,1120]],3),{w:9,country:true,own:true,walk:0,ramp:true});
-// exits like the real thing: the town road ends at a junction next to the Autobahn, slip roads leave and join at a shallow angle on both sides
+// roads that cross this one on a bridge (a name or a list of names)
+function overs(r){return!r.over?[]:Array.isArray(r.over)?r.over:[r.over]}
+// exits like the real thing (a "diamond"): the town road crosses the Autobahn on a bridge; on each side two slip roads run alongside the
+// Autobahn and meet it at a right-angled junction, so every direction leaves and joins on its own side and nobody crosses the other carriageway
 const EXITS=[['Bogenhausen',[1184,220],[1232,220],'v'],['Haidhausen',[1194,773],[1232,773],'v'],['Giesing',[985,1194],[985,1232],'h'],['Sendling',[345,1198],[345,1232],'h'],['Westend',[136,1198],[136,1232],'h']];
 // a smooth curve through the points (Catmull-Rom), sampled about every `step` metres
 function smoothPts(P,step){const out=[];for(let i=0;i+1<P.length;i++){const p0=P[Math.max(0,i-1)],p1=P[i],p2=P[i+1],p3=P[Math.min(P.length-1,i+2)];const n=Math.max(1,Math.ceil(hypot(p2[0]-p1[0],p2[1]-p1[1])/step));
   for(let k=0;k<n;k++){const t=k/n,t2=t*t,t3=t2*t;const f=(a,b,c,d)=>0.5*(2*b+(-a+c)*t+(2*a-5*b+4*c-d)*t2+(-a+3*b-3*c+d)*t3);out.push([f(p0[0],p1[0],p2[0],p3[0]),f(p0[1],p1[1],p2[1],p3[1])])}}out.push(P[P.length-1]);return out}
 // slip roads curve out of the town road and run alongside the Autobahn before they merge in at a shallow angle (one-way: off-ramp before, on-ramp after)
-for(const[n,c,p0,o]of EXITS){road('Ausfahrt '+n,[c,p0],{w:9,country:true,own:true,walk:0});
-  const prof=[[-40,0],[-34.5,3],[-28,10],[-21,23],[-15.5,40],[-11.5,58],[-8.8,76],[-6.6,92],[-3.5,104],[0,114]];   // [offset from the Autobahn centre (town side), distance along]
-  for(const sd of[-1,1]){const k=(n==='Sendling'&&sd<0)||(n==='Westend'&&sd>0)?0.78:1;   // Sendling and Westend are close: shorter slip roads there, so the on-ramp joins before the next off-ramp leaves
-    let pts=smoothPts(prof.map(([q,t])=>o==='v'?[1272+q,p0[1]+sd*t*k]:[p0[0]+sd*t*k,1272+q]),3);pts[0]=p0;
-    const off=o==='v'?sd<0:sd>0;if(off)pts=pts.slice().reverse();   // right-hand traffic: you leave before the junction and join after it
-    road('Ausfahrt '+n+(sd<0?' (1)':' (2)'),pts,{w:6.5,country:true,own:true,walk:0,ramp:true,oneway:true})}}
+for(const[n,c,p0,o]of EXITS){const p1=o==='v'?[2*1272-p0[0],p0[1]]:[p0[0],2*1272-p0[1]];
+  road('Ausfahrt '+n,[c,p0,p1],{w:9,country:true,own:true,walk:0});
+  // [offset from the Autobahn centre, distance along]: parallel to the Autobahn at the junction (a right angle to the bridge road), then a long shallow merge
+  const prof=[[-40,0],[-40,5],[-39.4,12],[-37.5,22],[-33.5,34],[-27.5,48],[-20.5,62],[-14,76],[-8.6,89],[-4.6,100],[-1.8,108],[0,114]];
+  for(const far of[false,true])for(const sd of[-1,1]){const k=(n==='Sendling'&&sd<0)||(n==='Westend'&&sd>0)?0.78:1;   // Sendling and Westend are close: shorter slip roads there, so the on-ramp joins before the next off-ramp leaves
+    const P0=far?p1:p0,f=far?-1:1;let pts=smoothPts(prof.map(([q,t])=>o==='v'?[1272+q*f,p0[1]+sd*t*k]:[p0[0]+sd*t*k,1272+q*f]),3);pts[0]=P0;
+    // right-hand traffic: on each side you leave before the junction and join after it (the far side carries the other direction)
+    const off=(o==='v'?sd<0:sd>0)!==far;if(off)pts=pts.slice().reverse();
+    road('Ausfahrt '+n+' ('+(far?(sd<0?3:4):(sd<0?1:2))+')',pts,{w:6.5,country:true,own:true,walk:0,ramp:true,oneway:true})}}
+// the town roads of the exits cross the Autobahn on bridges
+for(const r of roads)if(r.name==='A99'||r.name==='A99 Nord')r.over=overs(r).concat(EXITS.map(e=>'Ausfahrt '+e[0]));
 // Garching: a small town east of the Fliegerhorststraße
 for(const y of[700,740,780,820])road('Garching',[[1712,y],[1780,y],[1830,y],[1880,y]],{w:7,suburb:true,walk:2.5,own:true});
 for(const x of[1780,1830,1880])road('Garching',[[x,700],[x,740],[x,780],[x,820]],{w:7,suburb:true,walk:2.5,own:true});
@@ -504,15 +514,15 @@ const airport=(()=>{
   fillCircle(A.tower.x,A.tower.y,A.tower.r,i=>{grid[i]=TY.SOLID});
   // parked aircraft: nose to the building, fuselage and engines block the way, cars fit under the wings
   const LIV=['isar','alpen','bavaria','edelweiss','nordlicht','cargo'];let li=0;
-  const stand=(x,y,a,type)=>{const T={narrow:{len:38,span:35},wide:{len:64,span:62},regio:{len:27,span:27}}[type];const st={x,y,a,type,len:T.len,span:T.span,liv:LIV[li++%LIV.length]};A.stands.push(st);
-    const c=Math.cos(a),s2=Math.sin(a);fillThick([[x-c*T.len*0.46,y-s2*T.len*0.46],[x+c*T.len*0.48,y+s2*T.len*0.48]],T.len>50?3.2:2.1,(i)=>{grid[i]=TY.SOLID},false);
-    for(const sd of[-1,1]){const ex=x+c*T.len*0.08-s2*sd*T.span*(T.len>50?0.18:0.17),ey=y+s2*T.len*0.08+c*sd*T.span*(T.len>50?0.18:0.17);fillCircle(ex,ey,T.len>50?1.8:1.2,(i)=>{grid[i]=TY.SOLID})}};
+  const stand=(x,y,a,type)=>{const T={narrow:{len:38,span:35},wide:{len:64,span:62},regio:{len:27,span:27}}[type];const st={x,y,a,type,len:T.len,span:T.span,liv:LIV[li++%LIV.length]};A.stands.push(st)};
   for(const y of[160,200,280,320])stand(1702+4+19,y,Math.PI,'narrow');
   for(const y of[192,232,270])stand(1818-4-19,y,0,'narrow');
   for(const y of[196,266])stand(1836+4+32,y,Math.PI,'wide');
   stand(1745,40,Math.PI/2,'regio');
   // aircraft you can fly: small plane at the hangars, turboprop and airliner on the apron
   A.flyable=[{id:'f1',type:'cessna',liv:'bavaria',x:1802,y:63,a:0},{id:'f2',type:'regio',liv:'isar',x:1915,y:320,a:Math.PI},{id:'f3',type:'jet',liv:'nordlicht',x:1905,y:150,a:Math.PI/2}];
+  // every airliner at a gate can be boarded and flown too
+  A.stands.forEach((st,i)=>A.flyable.push({id:'s'+i,type:st.type==='wide'?'widebody':st.type==='regio'?'regio':'jet',liv:st.liv,x:st.x,y:st.y,a:st.a}));
   A.fence=[[1585,8],[1995,8],[1995,412],[1614,412],[1614,352],[1677,352],[1677,150],[1585,150],[1585,8]];A.gate={x:1677,y0:237,y1:243,cells:[]};
   for(let k=0;k+1<A.fence.length;k++){const a=A.fence[k],b=A.fence[k+1];const L2=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let d=0;d<=L2;d+=0.5){const x=Math.floor(a[0]+(b[0]-a[0])*d/L2),y=Math.floor(a[1]+(b[1]-a[1])*d/L2);
     const inGate=Math.abs(x-A.gate.x)<=1&&y>=A.gate.y0&&y<=A.gate.y1;const i=y*MAP+x;if(inGate){if(!A.gate.cells.includes(i))A.gate.cells.push(i);continue}if(grid[i]!==TY.ROAD)grid[i]=TY.RAIL}}
@@ -646,9 +656,10 @@ const campus={buildings:[],eso:{x:1565,y:960,r:13},ei:{x:1650,y:985,r:8}};
   for(const e of edges)if(isOwn(e))paintWalk(e);for(const e of edges)if(isOwn(e))paintRoad(e);
   for(const e of edges)if(e.mw)fillThick(e.pts,e.w/2,(i)=>{mwMask[i]=1},true);
   // bridges: the Autobahn passes under these roads
-  for(const r of roads){if(!r.over)continue;const o=roads.find(q=>q.name===r.over);if(!o)continue;
+  for(const r of roads)for(const oName of overs(r)){const o=roads.find(q=>q.name===oName);if(!o)continue;
     for(let i=0;i+1<r.pts.length;i++)for(let j=0;j+1<o.pts.length;j++){const a=r.pts[i],b=r.pts[i+1],c=o.pts[j],d=o.pts[j+1];const rx=b[0]-a[0],ry=b[1]-a[1],sx=d[0]-c[0],sy=d[1]-c[1],den=rx*sy-ry*sx;if(Math.abs(den)<1e-9)continue;
       const t=((c[0]-a[0])*sy-(c[1]-a[1])*sx)/den,u=((c[0]-a[0])*ry-(c[1]-a[1])*rx)/den;if(t<0||t>1||u<0||u>1)continue;const lu=hypot(rx,ry),lo=hypot(sx,sy);
+      if(bridges.some(B=>B.name===o.name&&Math.abs(B.x-(a[0]+rx*t))<2&&Math.abs(B.y-(a[1]+ry*t))<2))continue;   // the crossing sits on a vertex: found twice
       {const cum=cumLen(o.pts);bridges.push({x:a[0]+rx*t,y:a[1]+ry*t,ux:rx/lu,uy:ry/lu,uw:r.w/2,ox:sx/lo,oy:sy/lo,ow:o.w/2,owalk:o.walk,deck:6,ramp:22,name:o.name,line:o.pts,cum,sc:cum[j]+u*lo})}}}
   const inBridge=(x,y,m)=>bridges.some(B=>{const dx=x-B.x,dy=y-B.y,au=dx*B.ux+dy*B.uy,ao=dx*B.ox+dy*B.oy;return Math.abs(ao)<B.uw+3+(m||0)&&Math.abs(au)<B.ow+B.owalk+4+(m||0)});
   // guard rails and the concrete barrier in the middle: solid; gaps only where a slip road or another road meets the Autobahn
@@ -1120,16 +1131,26 @@ function heightAt(x,y){const i=Math.floor(y/HC)*HW+Math.floor(x/HC);return(x<0||
 for(let i=props.length-1;i>=0;i--){const q=props[i];if(grid[Math.floor(q.y)*MAP+Math.floor(q.x)]!==TY.BUILD)continue;if(buildings.some(b=>Math.abs(b.cx-q.x)<40&&Math.abs(b.cy-q.y)<40&&pip([q.x,q.y],b.pts)))props.splice(i,1)}
 // raised platforms: people stand on them (Hauptbahnhof and the two stations in the valley)
 for(const e of edges)if(roads[e.road].reg&&(nodes[e.a].edges.length===1||nodes[e.b].edges.length===1))e.cul=true;
+// dead ends: a street that runs off the edge of the map simply carries on out of town (traffic drives out, no turning circle there);
+// the few real cul-de-sacs keep their turning circle, and through traffic does not go into them at all
+for(const n of nodes){n.mapExit=n.edges.length===1&&(n.x<45||n.x>MAP-45||n.y<45||n.y>MAPH-45);n.turnCircle=!!n.circle&&n.edges.length===1&&!n.mapExit}
+for(const e of edges){const na=nodes[e.a],nb=nodes[e.b];if((na.edges.length===1&&!na.mapExit)||(nb.edges.length===1&&!nb.mapExit))e.cul=true}
 // the road round the lake has the right of way at every junction in the valley
 for(const e of edges)if(['B318','Tegernseer Straße','Hauptstraße','Seestraße Süd','Nördliche Hauptstraße','Wiesseer Straße','Seestraße','Ringseestraße'].includes(roads[e.road].name)&&roads[e.road].reg)e.prio=true;   // valley side streets that end: traffic keeps out
 function platAt(x,y){if(y<RY0){if(rail&&x>=210&&x<=312&&y>=630&&y<=666)for(const r of rail.platforms)if(x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3])return 0.4;return 0}
   for(const P of reg.piers){if(Math.abs(x-P.x)>P.len+8||Math.abs(y-P.y)>P.len+8)continue;const c=Math.cos(P.a),s=Math.sin(P.a),u=(x-P.x)*c+(y-P.y)*s,v=-(x-P.x)*s+(y-P.y)*c;if((u>=-0.3&&u<=P.len+0.2&&Math.abs(v)<=1.65)||(u>=P.len-2.9&&u<=P.len+1.9&&Math.abs(v)<=3.05))return 0.53}   // on the planks of a pier
   for(const st of reg.stations){const P=st.pts;if(Math.abs(x-P[0][0])>120||Math.abs(y-P[0][1])>120)continue;for(let i=0;i+1<P.length;i++){const a=P[i],b=P[i+1],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy||1,t=clamp(((x-a[0])*dx+(y-a[1])*dy)/L2,0,1);if(hypot(a[0]+dx*t-x,a[1]+dy*t-y)<1.65)return 0.4}}return 0}
+// the Isar runs between stone embankments, its surface well below the streets (so the bridges have room for their arches); ponds and the lake sit at ground level
+const ISAR_Y=-3.0;
+function waterY(x,y){if(y<RY0+20&&Math.abs(x-riverX(y))<riverHalf(y)+1.5)return ISAR_Y;return y>=RY0?-0.05:-0.04}
+// stone parapets along the river bridges (only out over the water): you cannot drive or walk off the side any more
+for(const e of edges){if(!e.bridge||e.pts[0][1]>=RY0||e.mw)continue;const off=e.w/2+e.walk+0.35;
+  for(let s=0;s<=e.len;s+=0.4){const p=pointAt(e.pts,e.cum,Math.min(s,e.len));for(const sd of[1,-1]){const x=p.x-p.ty*off*sd,y=p.y+p.tx*off*sd,i=Math.floor(y)*MAP+Math.floor(x);if(waterMask[i]&&grid[i]===TY.WATER)grid[i]=TY.SOLID}}}
 const PCS=8,PGW=Math.ceil(MAP/PCS),PGH=Math.ceil(MAPH/PCS),pgrid=new Array(PGW*PGH);
 props.forEach((p,i)=>{p.i=i;const k=Math.floor(p.y/PCS)*PGW+Math.floor(p.x/PCS);(pgrid[k]||(pgrid[k]=[])).push(p)});
 function propsNear(x,y,r){const out=[];const x0=Math.max(0,Math.floor((x-r)/PCS)),x1=Math.min(PGW-1,Math.floor((x+r)/PCS)),y0=Math.max(0,Math.floor((y-r)/PCS)),y1=Math.min(PGH-1,Math.floor((y+r)/PCS));for(let yy=y0;yy<=y1;yy++)for(let xx=x0;xx<=x1;xx++){const a=pgrid[yy*PGW+xx];if(a)for(const p of a)out.push(p)}return out}
 
-IH.world={MAP,MAPH,RY0,platAt,terrainAt,terrainOut,reg,TY,grid,cross,waterMask,airside,at,nodes,edges,roads,buildings,lots,props,propsNear,landmarks,zones,shops,phones,places,pickups,zebras,draw,properties,ramps,packages,crowds,pigeons,xmas,
+IH.world={MAP,MAPH,RY0,waterY,ISAR_Y,platAt,terrainAt,terrainOut,reg,TY,grid,cross,waterMask,airside,at,nodes,edges,roads,buildings,lots,props,propsNear,landmarks,zones,shops,phones,places,pickups,zebras,draw,properties,ramps,packages,crowds,pigeons,xmas,
   riverX,riverHalf,islandHalf,westX,eastX,RB,SG,airport,base,compounds,roofs,roofAt,mwMask,mwBarriers,bridges,bridgeH,bridgeProfile,campus,rail,hill,hillAt,bank,casino,raceDefs,heightAt,hgrid,hOwn,hLM,HC,pointAt,cumLen,nearestEdge,roadPts,ellipse,tents,RING_POLY,MR_POLY,districts,pip};
 IH.util={mulberry32,clamp,hypot,pointAt,cumLen};
 })(window));
