@@ -400,8 +400,14 @@ The map is now twice as long. South of the city lies the Voralpenland, and beyon
   They stand along the streets with front gardens, some with their gable to the street, some side-on. There are hotels and villas on the shore, wooden boathouses at the water's edge, farmhouses with their barns on the open roads, and a Maibaum in every village.
 - **Landscape:**
   - **Mountains:** they rise all round the lake, Hirschberg, Wallberg, Riederstein and Neureuth among them. Their slopes are forested with spruce and beech, with alpine pasture higher up, rock where it is steep and snow on the highest tops. Beyond the map edge more mountains fade into the haze.
-  - **Slopes:** you can walk and drive up the slopes. Cliffs are solid.
+  - **Slopes:** you can walk and drive on almost every slope; only real cliffs are solid. Driving follows simple physics:
+    - Downhill the car rolls faster, uphill it slows down, and on a very steep climb the wheels spin and you slide back.
+    - Across a slope the car drifts downhill.
+    - Where the ground drops away faster than the car can follow (a crest, a steep edge), it takes off, falls and lands further down. Landing on a downhill slope is soft; a hard landing on flat ground damages the car.
+    - On a gentle slope a stopped car stays put.
+  - **Edge of the city:** the hills now fade out smoothly towards Munich, so there is no step in the ground where the city ends.
   - **Countryside:** meadows, woods, cows on the pastures round the farms, and the Isar coming down from the south-west.
+- **Swimming:** you can walk into the lake (or the Isar) and swim. Near the shore you wade; in deeper water you swim front crawl, slower than walking (sprint swims a bit faster). You cannot shoot, fish or use the scope while swimming. Climb out anywhere on the shore, a beach or a pier.
 - **On the lake:** sailing boats are out, and the passenger ship runs a round trip between the landing stages: Gmund, Tegernsee, Rottach-Egern, Abwinkl and Bad Wiessee.
 
 ### Boats
@@ -415,7 +421,8 @@ The map is now twice as long. South of the city lies the Voralpenland, and beyon
   | Mahagoni-Motorboot | $16,000 |
 
 - **Mooring:** your boats wait at the nearest landing stage. "Boot an diesen Steg holen" brings them to the stage at that shop.
-- **Getting in and out:** walk onto the pier and tap Einsteigen. To get out, you have to be alongside a pier or the shore.
+- **Getting in and out:** walk onto the pier and tap Einsteigen (you can also swim up to a boat and get in). When you get out, you step onto a pier or the shore if one is next to the boat; out on the open lake you jump into the water and swim.
+- **Going under:** if a car drives into the lake or the Isar, or an aircraft comes down in the water, you are no longer "wasted": you get out of the wreck and swim to the shore.
 - **Driving:** gas, brake and steering work like a car. Boats drift through the turns, bob on the waves, heel into the turn and leave a wake. They bump off shores, piers and boathouses. You can also take a sailing boat or the passenger ship.
 
 ### Fishing
@@ -442,7 +449,8 @@ The map is now twice as long. South of the city lies the Voralpenland, and beyon
     - Red deer and boar in the forest
     - Hares on the open meadows
     - Chamois high up on the rocky slopes
-  - **Behaviour:** they graze and wander. They notice you sooner when you run or drive, and they bolt at a shot. A boar may turn on you.
+  - **Looks:** every animal has a smoothly shaped body, neck and head (paler underneath), legs with knees and hocks that bend as they walk and run, and its own markings: the roe deer's white rump patch and chin, the red deer's darker mane, pale rump and branched antlers, the chamois' white face with black stripes and hooked horns, the boar's bristly ridge, snout and tusks, the fox's bushy white-tipped tail and black legs, the hare's long black-tipped ears, and the cows' white Fleckvieh heads, patches and udders.
+  - **Behaviour:** they graze (lowering the head right down to the grass) and wander. They notice you sooner when you run or drive, and they bolt at a shot. A boar may turn on you.
 - **The scope:** tap **Zielfernrohr** to look through the scope:
   - Drag anywhere to aim.
   - **+/−** zooms (4×, 6×, 12×). The range to what you aim at is shown in the corner.
@@ -452,6 +460,12 @@ The map is now twice as long. South of the city lies the Voralpenland, and beyon
 - **The law:** shooting game without a Jagdschein is poaching, and shooting a cow is never a good idea: both bring the police.
 
 ### Other details
+
+- **Pedestrians in the villages:** people no longer get stuck or turn around every few steps.
+  - The pavements along the winding village roads run diagonally, and people used to bump into the grass beside them again and again. They may now use the grass verge right next to the pavement.
+  - When the way ahead ends, they choose the direction with the longest stretch of pavement instead of the first gap.
+  - Anyone who ends up inside a tree, a beer-garden table or another obstacle (this also happened on some squares in Munich) simply walks out again.
+- **Train ride:** the "Vorspulen" button now disappears as soon as you have used it or got off the train.
 
 - **If you go down in the valley:** being "wasted" or arrested sends you to Tegernsee instead of back to Munich.
 - **Saving:** your boats, gear, catch and game are saved with the game (and in your account).
@@ -507,6 +521,13 @@ The map is now twice as long. South of the city lies the Voralpenland, and beyon
   - Landmarks (stadium, arena, Hauptbahnhof, Maximilianeum, Deutsches Museum, Frauenkirche, Olympic Tower, Ferris wheel and more) use heights measured from the drawn models, cell by cell (2 m).
 
 ## Graphics and performance
+
+- **No more flickering surfaces (LMU and stations):** where two surfaces lay in exactly the same place, the screen could not decide which one to draw and they flickered.
+  - **LMU:** the arched façades now sit clear of the stone base, and the cornice and roof sit on top of the parapet instead of inside it.
+  - **Hauptbahnhof:** the platform edge lines, the roof over the entrance halls and the concourse roof no longer share faces with the platforms and front buildings. The HAUPTBAHNHOF lettering on the concourse hangs just in front of the glass.
+  - **Gmund and Tegernsee stations:** each platform and its canopy is now one continuous piece instead of many overlapping boxes, with a white edge line along both sides.
+- **Lake water:** the fine ripples fade out with distance, so the lake no longer shows a ring-shaped shimmer far out.
+- **Street lamps in the valley:** two lamps no longer stand right next to each other.
 
 - **Battery saving:**
   - The game draws at most 60 frames a second. On iPads with a 120 Hz screen it used to draw everything twice as often, which costs a lot of battery for no visible gain in a game like this.

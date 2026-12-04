@@ -270,7 +270,7 @@ window.addEventListener('keydown',e=>{if(!FS.on)return;if(e.code==='Space'){e.pr
 window.addEventListener('keyup',e=>{if(e.code==='Space')FS.hold=false});
 function fsMsg(t){$('fsMsg').textContent=t}
 function waterNear(x,y,r){for(let k=0;k<16;k++){const a=k/16*6.28;for(let d=1;d<=r;d+=1){if(W.at(x+Math.cos(a)*d,y+Math.sin(a)*d)===TY.WATER)return{a,d}}}return null}
-function canFish(){if(!ST.rod||G.state!=='play')return false;const c=P.inCar;if(c)return c.t.boat&&Math.abs(c.spd||0)<0.8;return!!waterNear(P.x,P.y,3.5)}
+function canFish(){if(!ST.rod||G.state!=='play'||(P.swim&&!P.inCar))return false;const c=P.inCar;if(c)return c.t.boat&&Math.abs(c.spd||0)<0.8;return!!waterNear(P.x,P.y,3.5)}
 function fishStart(){if(!canFish())return;FS.on=true;FS.st='idle';fUI.hidden=false;fsMain.textContent='Auswerfen';fsMain.className='go';fsMsg(ST.bait+' Köder · Kühlbox '+ST.catch.length+'/20');$('fsTB').hidden=$('fsPB').hidden=true;$('fsTitle').textContent='Angeln'}
 function fishStop(){FS.on=false;FS.st='idle';FS.bob=null;fUI.hidden=true;FS.hold=false}
 A.fishStop=fishStop;
@@ -305,12 +305,12 @@ function fishStep(dt){
 let actKey='';
 function actions(){const out=[];if(TR.ride&&TR.ride.on&&TR.phase==='run'&&!TR.skipped)return[['Vorspulen ⏩',rideSkip]];if(G.state!=='play'||G.paused||scope.on||TR.ride)return out;
   if(!FS.on&&canFish())out.push(['Angeln',fishStart]);
-  if(ST.rifle&&P.weapon===9&&!P.inCar&&!P.ride)out.push(['Zielfernrohr',scopeOn]);
+  if(ST.rifle&&P.weapon===9&&!P.inCar&&!P.ride&&!P.swim)out.push(['Zielfernrohr',scopeOn]);
   if(!P.inCar){const a=animals.find(a=>a.dead&&a.kind!=='kuh'&&hypot(a.x-P.x,a.y-P.y)<3.2);if(a)out.push(['Wild bergen: '+a.d.name,()=>recover(a)])}
   return out}
 function recover(a){const i=animals.indexOf(a);if(i<0)return;const kg=a.kg;if(ST.game.reduce((s,g)=>s+g.kg,0)+kg>260){toast('Zu schwer – bring erst das Wild zum Wildbret-Händler');return}
   animals.splice(i,1);ST.game.push({id:a.kind,name:a.d.name,kg:+kg.toFixed(1),trophy:!!(a.d.trophy)});toast(a.d.name+' geborgen ('+Math.round(kg)+' kg) – beim Wildbret-Händler in Kreuth verkaufen');sfx('pick');save()}
-function renderActs(){act.style.display=scope.on?'none':'flex';const list=actions();const key=list.map(a=>a[0]).join('|');if(key===actKey)return;actKey=key;act.innerHTML='';for(const[t,fn]of list){const b=document.createElement('button');b.type='button';b.textContent=t;b.addEventListener('click',e=>{e.preventDefault();fn();actKey=''});act.appendChild(b)}}
+function renderActs(){act.style.display=scope.on?'none':'flex';const list=actions();const key=list.map(a=>a[0]).join('|');if(key===actKey)return;actKey=key;act.innerHTML='';for(const[t,fn]of list){const b=document.createElement('button');b.type='button';b.textContent=t;b.addEventListener('click',e=>{e.preventDefault();fn();actKey='\u0000'});act.appendChild(b)}}
 
 /* ================= per frame ================= */
 A.update=dt=>{if(G.state==='menu')return;

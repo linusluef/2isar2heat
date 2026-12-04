@@ -429,21 +429,27 @@ function fillLots(all){
 function walkPointNear(cx,cy,rmin,rmax){for(let i=0;i<20;i++){const a=rand(0,Math.PI*2),d=rand(rmin,rmax);const x=cx+Math.cos(a)*d,y=cy+Math.sin(a)*d;const t=at(x,y);if(W.airside[Math.floor(y)*W.MAP+Math.floor(x)])continue;if(t===TY.WALK||t===TY.PLAZA||(t===TY.PARK&&Math.random()<0.25))return{x:Math.floor(x)+0.5,y:Math.floor(y)+0.5}}return null}
 
 /* ================= peds ================= */
-function pedBlocked(x,y,civ){
-  for(const[ox,oy]of[[0.3,0],[-0.3,0],[0,0.3],[0,-0.3]]){const t=at(x+ox,y+oy);if(solidPed(t))return true;if(civ&&!civOK(t)&&!(t===TY.ROAD&&W.cross[Math.floor(y+oy)*W.MAP+Math.floor(x+ox)]))return true}
+// in the valley the pavements along the winding roads are a staircase of cells: the grass verge right beside them is fine to walk on
+function verge(x,y,t){if(t!==TY.GRASS||y<W.RY0)return false;for(const[u,v]of[[1.2,0],[-1.2,0],[0,1.2],[0,-1.2],[0.9,0.9],[-0.9,0.9],[0.9,-0.9],[-0.9,-0.9]])if(at(x+u,y+v)===TY.WALK)return true;return false}
+const civAt=(x,y,t)=>civOK(t)||verge(x,y,t);
+function pedBlocked(x,y,civ,swim,noProps){
+  for(const[ox,oy]of[[0.3,0],[-0.3,0],[0,0.3],[0,-0.3]]){const t=at(x+ox,y+oy);if(swim&&t===TY.WATER)continue;if(solidPed(t))return true;if(noProps)continue;if(civ&&!civAt(x+ox,y+oy,t)&&!(t===TY.ROAD&&W.cross[Math.floor(y+oy)*W.MAP+Math.floor(x+ox)]))return true}
+  if(noProps)return false;
   for(const p of W.propsNear(x,y,1.5))if(!p.broken&&(p.k==='tree'||p.k==='lamp'||p.k==='hydrant'||p.k==='bin'||p.deco)&&hypot(p.x-x,p.y-y)<p.r+0.32)return true;
   return false;
 }
 function isDown(p){return p.state==='down'||p.state==='dead'}
-function movePed(p,dx,dy,civ){let m=false;if(!pedBlocked(p.x+dx,p.y,civ)){p.x+=dx;m=true}if(!pedBlocked(p.x,p.y+dy,civ)){p.y+=dy;m=true}return m}
+function movePed(p,dx,dy,civ){const sw=p===player,esc=pedBlocked(p.x,p.y,civ,sw);let m=false;if(!pedBlocked(p.x+dx,p.y,civ,sw,esc)){p.x+=dx;m=true}if(!pedBlocked(p.x,p.y+dy,civ,sw,esc)){p.y+=dy;m=true}return m}
 function slide(p,dx,dy){if(!movePed(p,dx,dy,false)){const s=hypot(dx,dy);if(!movePed(p,Math.sign(dx||1)*s,0,false))movePed(p,0,Math.sign(dy||1)*s,false)}}
 function civSteer(p,dt){
   // walk with a heading; turn away from anything that is not pavement
   const look=1.4;
-  const ok=a=>{const x=p.x+Math.cos(a)*look,y=p.y+Math.sin(a)*look;const t=at(x,y);if(W.airside[Math.floor(y)*W.MAP+Math.floor(x)]&&!W.airside[Math.floor(p.y)*W.MAP+Math.floor(p.x)])return false;if(!civOK(t)&&!(t===TY.ROAD&&W.cross[Math.floor(y)*W.MAP+Math.floor(x)]))return false;return!pedBlocked(x,y,true)};
+  const ok=a=>{const x=p.x+Math.cos(a)*look,y=p.y+Math.sin(a)*look;const t=at(x,y);if(W.airside[Math.floor(y)*W.MAP+Math.floor(x)]&&!W.airside[Math.floor(p.y)*W.MAP+Math.floor(p.x)])return false;if(!civAt(x,y,t)&&!(t===TY.ROAD&&W.cross[Math.floor(y)*W.MAP+Math.floor(x)]))return false;return!pedBlocked(x,y,true)};
   p.turnT-=dt;if(p.turnT<=0){p.turnT=rand(3,8);p.h=(p.h??p.a)+rand(-0.9,0.9)}
   let h=p.h??p.a;
-  if(!ok(h)){let found=false;for(const d of[0.5,-0.5,1,-1,1.6,-1.6,2.3,-2.3,Math.PI]){const s=Math.random()<0.5?1:-1;if(ok(h+d*s)){h+=d*s;found=true;break}}if(!found)h+=Math.PI}
+  if(!ok(h)){   // pick the way with the longest stretch of pavement ahead (small turns preferred), not just the first gap
+    const run=a=>{let n=0;for(let d=1.4;d<=7;d+=1.1){const x=p.x+Math.cos(a)*d,y=p.y+Math.sin(a)*d,t=at(x,y);if(!civAt(x,y,t)&&!(t===TY.ROAD&&W.cross[Math.floor(y)*W.MAP+Math.floor(x)]))break;if(pedBlocked(x,y,true))break;n++}return n};
+    let best=h+Math.PI,bs=-1;const sg=Math.random()<0.5?1:-1;for(const d of[0.4,-0.4,0.8,-0.8,1.2,-1.2,1.6,-1.6,2.1,-2.1,2.6,-2.6]){const a=h+d*sg;if(!ok(a))continue;const sc=run(a)*2-Math.abs(d);if(sc>bs){bs=sc;best=a}}h=best}
   p.h=h;
   if(!movePed(p,Math.cos(h)*p.spd*dt,Math.sin(h)*p.spd*dt,true))p.h=h+rand(1,3);
 }
@@ -822,7 +828,7 @@ function joinRide(c){const used=new Set(ridersOf(c.peer).map(p=>p.seat));let sea
 function leaveRide(forced){const c=player.rideCar;player.ride=null;player.rideCar=null;
   if(c){const ca=Math.cos(c.a),sa=Math.sin(c.a);for(const[u,v]of[[0,c.t.wid/2+0.9],[0,-(c.t.wid/2+0.9)],[-(c.t.len/2+0.9),0],[c.t.len/2+0.9,0]]){const x=c.x+ca*u-sa*v,y=c.y+sa*u+ca*v;if(!pedBlocked(x,y,false)){player.x=x;player.y=y;break}}}
   player.lx=player.x;player.ly=player.y;player.vx*=0.3;player.vy*=0.3;
-  if(at(player.x,player.y)===TY.WATER){const b=nearestBankWalk(player.x,player.y);player.x=b.x;player.y=b.y;player.lx=b.x;player.ly=b.y}
+
   sfx('door');emit('carchange');if(forced)emit('toast','Die Fahrt ist zu Ende – du bist ausgestiegen')}
 function enterExit(){
   if(G.state!=='play')return;
@@ -831,9 +837,10 @@ function enterExit(){
   if(player.inCar){
     const c=player.inCar;if(c.t.plane&&(c.air||Math.abs(c.spd||0)>4)){emit('toast',c.air?'Erst landen!':'Erst anhalten');return}const ca=Math.cos(c.a),sa=Math.sin(c.a);
     if((c.z||0)>1){const q=groundNear(c.x,c.y);if(q){player.x=q.x;player.y=q.y;player.lx=q.x;player.ly=q.y;player.vx=player.vy=0;player.a=c.a;c.driver=null;player.inCar=null;sfx('door');emit('carchange');emit('toast','Übers Treppenhaus runter auf die Straße');IH.cam.snap=true;return}emit('toast','Hier kannst du nicht aussteigen');return}
-    for(const[u,v]of[[0,-(c.t.wid/2+0.9)],[0,c.t.wid/2+0.9],[-(c.t.len/2+0.9),0],[c.t.len/2+0.9,0]]){
+    // dry land first; out of a boat (or a car in the water) you can also slip into the water and swim
+    for(const wet of(c.t.boat||at(c.x,c.y)===TY.WATER)?[false,true]:[false])for(const[u,v]of[[0,-(c.t.wid/2+0.9)],[0,c.t.wid/2+0.9],[-(c.t.len/2+0.9),0],[c.t.len/2+0.9,0]]){
       const x=c.x+ca*u-sa*v,y=c.y+sa*u+ca*v;
-      if(!pedBlocked(x,y,false)&&!cars.some(o=>o!==c&&pointInCar(o,x,y,0.3))){player.x=x;player.y=y;player.lx=x;player.ly=y;player.vx=c.vx*0.3;player.vy=c.vy*0.3;player.a=c.a;c.driver=null;player.inCar=null;sfx('door');emit('carchange');if(mission.active&&mission.data.veh===c)mission.fail('Fahrzeug verlassen – Schicht beendet.',true);return}
+      if(!pedBlocked(x,y,false,wet)&&!cars.some(o=>o!==c&&pointInCar(o,x,y,0.3))){player.x=x;player.y=y;player.lx=x;player.ly=y;player.vx=c.vx*0.3;player.vy=c.vy*0.3;player.a=c.a;c.driver=null;player.inCar=null;sfx('door');emit('carchange');if(mission.active&&mission.data.veh===c)mission.fail('Fahrzeug verlassen – Schicht beendet.',true);return}
     }
     emit('toast','Hier kannst du nicht aussteigen');return;
   }
@@ -909,13 +916,15 @@ function updatePlayer(dt){
     const sprinting=wantSprint&&player.stam>0.03&&!player.breakIn;player.sprinting=sprinting;
     player.stam=clamp(player.stam+(sprinting?-dt/5.5:dt/7),0,1);
     if(player.breakIn)mm=0;
-    const sp=player.stun>0?0:(sprinting?9.8:6.6)*Math.min(1,mm*1.15);
+    player.swim=at(player.x,player.y)===TY.WATER;player.deep=player.swim&&[[1.6,0],[-1.6,0],[0,1.6],[0,-1.6]].every(([u,v])=>at(player.x+u,player.y+v)===TY.WATER);   // near the shore you wade
+    const sp=player.stun>0?0:(player.swim?(player.deep?(sprinting?3.4:2.3):3.2):(sprinting?9.8:6.6))*Math.min(1,mm*1.15);
     player.vx=lerp(player.vx,mx*sp,1-Math.exp(-14*dt));player.vy=lerp(player.vy,my*sp,1-Math.exp(-14*dt));
     movePed(player,player.vx*dt,player.vy*dt,false);
     const msp=hypot(player.vx,player.vy);if(mm>0.1)player.a=Math.atan2(my,mx);if(msp>0.3)player.anim+=dt*gaitW(msp);player.spdNow=msp;
-    if(at(player.x,player.y)===TY.WATER)wasted('In die Isar gefallen.');
+    if(player.swim&&!player.toldSwim){player.toldSwim=1;emit('toast','Du schwimmst – raus geht es am Ufer, an einer Treppe oder an einem Steg');sfx('splash',0.6,player.x,player.y)}
+    if(player.swim&&msp>0.5&&Math.random()<0.25)water(player.x-Math.cos(player.a)*0.5,player.y-Math.sin(player.a)*0.5,0.05,false);
   }
-  const fireKey=input.fire||k.Space;
+  const fireKey=(input.fire||k.Space)&&!(player.swim&&!player.inCar);
   if(fireKey&&player.fireCD<=0&&!player.breakIn){
     const w=player.weapon,Wp=WEAP[w];
     if(w===0||w===5){const bat=w===5,reach=bat?1.5:0.9,ca=Math.cos(player.a),sa=Math.sin(player.a);player.fireCD=Wp.rate;player.punch=bat?0.3:0.18;const fx=player.x+ca*reach*0.8,fy=player.y+sa*reach*0.8;let hit=false;
@@ -953,7 +962,7 @@ function heliStep(c,dt){
   if(c.dead){c.vz-=14*dt;c.hvx*=Math.exp(-0.5*dt);c.hvy*=Math.exp(-0.5*dt);if(c.air){c.z+=c.vz*dt;c.a+=4*dt;c.x+=c.hvx*dt;c.y+=c.hvy*dt;if(Math.random()<0.8)smoke(c.x,c.y,c.z+1,true);const g=surfAt(c.x,c.y,c.z,c.pz);if(c.z<=g){c.z=g;c.air=false;c.vz=0;explosion(c.x,c.y,false,undefined,g)}}c.vx=c.vy=0;c.pz=c.z;return}
   if(!c.air){c.hvx=c.hvy=0;c.vz=0;c.tx=c.ty=0;c.roll*=Math.exp(-5*dt);c.pitch=(c.pitch||0)*Math.exp(-5*dt);
     if(ctl.gas){if(c.rotor>0.55){c.air=true;c.vz=2;sfx('liftoff',0.5,c.x,c.y)}else if(c===player.inCar&&!c.toldSpin){c.toldSpin=1;emit('toast','Rotor läuft an …')}}
-    if(c.z<1&&at(c.x,c.y)===TY.WATER&&!c.sink){c.sink=0.01;if(c===player.inCar)wasted('Ins Wasser gestürzt.');return}}
+    if(c.z<1&&at(c.x,c.y)===TY.WATER&&!c.sink){c.sink=0.01;if(c===player.inCar)bailOut(c);return}}
   else{c.toldSpin=0;
     const mvx=ctl.mvx||0,mvy=ctl.mvy||0,stick=Math.hypot(mvx,mvy)>0.05,MAXT=0.42;
     // cyclic: where the stick points the disc tilts (takes a moment); hands off = the assist levels it and brakes the drift a little
@@ -982,7 +991,7 @@ function heliStep(c,dt){
     const g=surfAt(c.x,c.y,c.z,c.pz);
     if(c.z<=g){if(c.vz<-13||sp>18){planeCrash(c,sp>18?'Bruchlandung':'Zu hart aufgesetzt');return}if(sp>9){damageCar(c,(sp-9)*6,false);sfx('crash',0.6,c.x,c.y);c.hvx*=0.5;c.hvy*=0.5}c.z=g;c.vz=Math.max(0,c.vz);
       if(!ctl.gas&&sp<6){c.air=false;c.hvx=c.hvy=0;sfx('touchdown',0.4,c.x,c.y);if(c===player.inCar)emit('toast',g>0.5?'Auf dem Dach gelandet':'Gelandet')}}
-    if(c.z<0.6&&at(c.x,c.y)===TY.WATER){c.sink=0.01;if(c===player.inCar)wasted('Ins Wasser gestürzt.');return}}
+    if(c.z<0.6&&at(c.x,c.y)===TY.WATER){c.sink=0.01;if(c===player.inCar)bailOut(c);return}}
   if(c.air)c.gq=null;c.vx=c.hvx;c.vy=c.hvy;c.spd=hypot(c.hvx,c.hvy);c.vf=c.spd;c.vl=0;c.pz=c.z;
 }
 // boats: thrust and rudder, a slow drift through the turns, they bob on the waves and bump off shores, piers and boathouses
@@ -1029,7 +1038,7 @@ function planeStep(c,dt){
     if(c.z>1){const ex=c.x+Math.cos(c.a)*Math.sign(c.spd||1)*c.t.len*0.3,ey=c.y+Math.sin(c.a)*Math.sign(c.spd||1)*c.t.len*0.3;
       if(W.heightAt(ex,ey)<c.z-0.8&&Math.abs(c.spd)<9){c.spd=0;if(c===player.inCar&&!c.toldEdge2){c.toldEdge2=1;emit('toast','Dachkante – Stopp!')}}else c.toldEdge2=0;   // slow: the parapet stops you
       if(W.heightAt(c.x,c.y)<c.z-0.8){c.air=true;c.vz=0;if(c===player.inCar)emit('toast','Über die Dachkante!')}}   // fast: off the roof you go
-    if(c.z<1&&at(c.x,c.y)===TY.WATER&&!c.sink){c.sink=0.01;if(c===player.inCar)wasted('Ins Wasser gestürzt.');return}
+    if(c.z<1&&at(c.x,c.y)===TY.WATER&&!c.sink){c.sink=0.01;if(c===player.inCar)bailOut(c);return}
   }else{
     const stall=c.spd<T.vr*0.72;
     // brake = air brakes (stronger the faster you are); without gas a fast aircraft also slows down by itself, so jets can be brought down to landing speed
@@ -1063,9 +1072,11 @@ function rampCheck(c,dt){
     if(along>8){c.air=true;c.z=r.h;c.vz=Math.min(15,2+along*0.34);c.airT=0;c.air0={x:c.x,y:c.y};c.ramp=r.i;c.vx=ca*along+(c.vx-ca*along)*0.5;c.vy=sa*along+(c.vy-sa*along)*0.5}}
 }
 function landCar(c){
-  const vz=c.vz;c.z=0;c.vz=0;c.air=false;c.pitch=0;
-  if(vz<-13)damageCar(c,(-vz-13)*4,false);sfx('crash',Math.min(1,-vz/20),c.x,c.y);
-  if(c===player.inCar){emit('shake',Math.min(1,-vz/18));if(c.t.bike&&vz<-15)c.eject=-vz;
+  // the impact counts relative to the ground: landing on a downhill slope is soft
+  const gs=(c.y>(W.RY0||1e9)-5||W.hillAt(c.x,c.y))?clamp((W.hillAt(c.x+c.vx*0.05,c.y+c.vy*0.05)-W.hillAt(c.x,c.y))/0.05,-30,0):0;
+  const vz=Math.min(0,c.vz-gs);c.z=0;c.vz=0;c.air=false;c.pitch=0;
+  if(vz<-13)damageCar(c,(-vz-13)*4,false);if(vz<-3.5)sfx('crash',Math.min(1,-vz/20),c.x,c.y);
+  if(c===player.inCar){if(vz<-3.5)emit('shake',Math.min(1,-vz/18));if(c.t.bike&&vz<-15)c.eject=-vz;
     if(c.air0){const d=hypot(c.x-c.air0.x,c.y-c.air0.y);if(c.airT>0.6&&d>12&&!c.dead){let pay=Math.round((d*6+c.airT*60)/10)*10;const first=!G.stunts.has(c.ramp);if(first){G.stunts.add(c.ramp);pay+=500}
       addMoney(pay,c.x,c.y);emit('banner',first?'Neuer Stuntsprung!':'Stuntsprung!',Math.round(d)+' m weit · '+c.airT.toFixed(1)+' s in der Luft · +$'+pay+(first?' · '+G.stunts.size+' von '+W.ramps.length:''),'#ffc61a');sfx('win',0.7);save()}}}
   c.air0=null;
@@ -1849,6 +1860,19 @@ function wasted(why){if(player.ride){player.ride=null;player.rideCar=null}
   if(mission.active)mission.end();
   stats.deaths++;emit('banner','Erledigt!',why+' −$'+loss+' Behandlung','#ff4136');sfx('fail');
 }
+// the car (or aircraft) goes under: you get out and swim
+// on a slope the car rolls down and climbs slowly; too steep uphill and the wheels just spin
+function slopeGravity(c,dt){if(c.y<(W.RY0||1e9)-5&&!W.hillAt(c.x,c.y))return;const ca=Math.cos(c.a),sa=Math.sin(c.a),hl=Math.max(1.2,c.t.len*0.45),hw=c.t.wid*0.45;
+  const s=(W.hillAt(c.x+ca*hl,c.y+sa*hl)-W.hillAt(c.x-ca*hl,c.y-sa*hl))/(2*hl),sl=(W.hillAt(c.x-sa*hw,c.y+ca*hw)-W.hillAt(c.x+sa*hw,c.y-ca*hw))/(2*hw);
+  const sn=s/Math.sqrt(1+s*s),sl2=sl/Math.sqrt(1+sl*sl);if(Math.abs(sn)<0.3&&Math.abs(sl2)<0.3&&hypot(c.vx,c.vy)<1.2)return;   // the handbrake holds on gentle slopes
+  let k=9.8*sn+(sn>0.62?(sn-0.62)*60:0);
+  c.vx-=ca*k*dt+(-sa)*9.8*sl2*0.35*dt;c.vy-=sa*k*dt+ca*9.8*sl2*0.35*dt}
+// the ground falls away faster than gravity can pull the car down: it takes off (and comes down further on)
+function groundFollow(c,dt){if(c.z>0.01||c.t.plane||c.t.boat){c.gz0=undefined;return}const g=W.hillAt(c.x,c.y);if(c.gz0===undefined||dt<=0){c.gz0=g;c.gv=0;return}
+  const pred=c.gz0+(c.gv||0)*dt-10*dt*dt;
+  if(g<pred-0.025&&hypot(c.vx,c.vy)>2.5){c.air=true;c.z=pred-g;c.vz=(c.gv||0)-20*dt;c.airT=0;c.air0=null;c.gz0=undefined;return}
+  c.gv=(g-c.gz0)/dt;c.gz0=g}
+function bailOut(c){if(player.inCar!==c)return;player.inCar=null;c.driver=null;player.x=c.x;player.y=c.y;player.lx=c.x;player.ly=c.y;player.vx=player.vy=0;player.swim=true;emit('carchange');emit('toast','Raus aus dem Wrack – schwimm ans Ufer!');sfx('splash',1,c.x,c.y)}
 function respawn(){clearPolice();const h=propById(G.home)||propById('lehel');
   if(W.RY0&&player.y>W.RY0+250&&h.y<W.RY0){const sp=W.reg&&W.reg.respawn||{x:1300,y:2880};placePlayer(sp.x,sp.y);G.state='play';emit('toast',G.deadKind==='busted'?'Auf Kaution frei – Polizeiinspektion Bad Wiessee':'Wieder fit – Krankenhaus am Tegernsee');save();return}
   placePlayer(h.x,h.y);G.state='play';emit('toast',G.deadKind==='busted'?'Auf Kaution frei – zurück in '+h.name:'Wieder fit – zuhause in '+h.name);save()}
@@ -1863,7 +1887,7 @@ function update(dt){
     if(c.sink){c.sink+=dt;c.vx*=0.92;c.vy*=0.92;c.x+=c.vx*dt;c.y+=c.vy*dt;continue}
     if(c.t.boat){boatStep(c,dt);continue}
     if(c.t.plane){if(c.sink){c.sink+=dt;continue}planeStep(c,dt);if(c.fire>0&&!c.dead){c.fire-=dt;smoke(c.x,c.y,(c.z||0)+2,true);if(c.fire<=0)explodeCar(c)}continue}
-    if(c.air){c.vz-=20*dt;c.z+=c.vz*dt;c.airT+=dt;moveCar(c,dt);if(c.z<=0)landCar(c);continue}
+    if(c.air){c.vz-=20*dt;c.z+=c.vz*dt;c.airT+=dt;const g0=W.hillAt(c.x,c.y);moveCar(c,dt);c.z+=g0-W.hillAt(c.x,c.y);if(c.z<=0){landCar(c);c.gz0=W.hillAt(c.x,c.y);c.gv=0}continue}
     if(c.alarm>0){c.alarm-=dt;c.alarmT=(c.alarmT||0)-dt;if(c.alarmT<=0){c.alarmT=0.45;sfx('alarm',0.9,c.x,c.y)}}
     if(c.burn>0&&!c.dead){c.burnT=(c.burnT||0)-dt;if(c.burnT<=0){c.burnT=0.06;fire(c.x+rand(-1,1),c.y+rand(-1,1),c.t.ht*0.8);if(Math.random()<0.5)smoke(c.x,c.y,c.t.ht,true,true)}}
     if(c.parked&&!c.driver&&Math.abs(c.vx)+Math.abs(c.vy)<0.05){c.vx=c.vy=0;continue}
@@ -1872,9 +1896,9 @@ function update(dt){
     else if(c.driver==='cop')copDrive(c,dt);
     else if(c.driver==='tank')tankAI(c,dt);
     else if(c.driver!=='player')driveCar(c,0,0,true,dt,true);
-    moveCar(c,dt);
+    const freeCar=c===player.inCar||(!c.driver&&!c.parked)||c.dead;if(freeCar)slopeGravity(c,dt);moveCar(c,dt);if(freeCar)groundFollow(c,dt);
     if(c.eject){const imp=c.eject;c.eject=0;ejectRider(c,imp)}
-    if(at(c.x,c.y)===TY.WATER&&!c.sink){c.sink=0.01;sfx('splash',1,c.x,c.y);for(let i=0;i<24;i++)water(c.x,c.y,0.3,true);if(c===player.inCar&&!(mission.active&&mission.type==='bombe'&&mission.data.car===c))wasted('In der Isar versenkt.');if(c.driver&&c.driver!=='player')c.driver=null}
+    if(at(c.x,c.y)===TY.WATER&&!c.sink){c.sink=0.01;sfx('splash',1,c.x,c.y);for(let i=0;i<24;i++)water(c.x,c.y,0.3,true);if(c===player.inCar&&!(mission.active&&mission.type==='bombe'&&mission.data.car===c))bailOut(c);if(c.driver&&c.driver!=='player')c.driver=null}
     if(!c.dead){
       c.smokeT-=dt;const fz=c.t.ht*0.7;
       if(c.hp<c.maxHp*0.45&&c.smokeT<=0){c.smokeT=c.fire?0.05:0.14;const fx=c.x+Math.cos(c.a)*c.t.len*0.32,fy=c.y+Math.sin(c.a)*c.t.len*0.32;smoke(fx,fy,fz,c.fire>0);if(c.fire>0)fire(fx,fy,fz)}

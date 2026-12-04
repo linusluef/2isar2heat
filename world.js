@@ -97,6 +97,8 @@ const RAIL_CTRL=[[1832,2410],[1700,2420],[1560,2428],[1420,2436],[1300,2446],[12
  for(const[px,py]of RP){const i0=Math.max(0,Math.floor((px-R2)/TC)),i1=Math.min(TW-1,Math.ceil((px+R2)/TC)),j0=Math.max(0,Math.floor((py-R2-RY0)/TC)),j1=Math.min(TH-1,Math.ceil((py+R2-RY0)/TC));
    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const d=hypot(i*TC-px,RY0+j*TC-py),k=j*TW+i;if(d<dm[k])dm[k]=d}}
  for(let k=0;k<TW*TH;k++){if(dm[k]>=R2)continue;const x=(k%TW)*TC;if(x>PORTAL.x+1)continue;terr[k]*=smooth((dm[k]-5)/26)}}
+// the hills fade out towards the city edge, so there is no step where Munich's flat ground ends
+for(let j=0;j*TC<90&&j<TH;j++){const f=smooth(j*TC/90);for(let i=0;i<TW;i++)terr[j*TW+i]*=f}
 // ground height (0 on the valley floor and everywhere in the north)
 function terrainAt(x,y){if(y<RY0)return 0;const fx=clamp(x/TC,0,TW-1.001),fy=clamp((y-RY0)/TC,0,TH-1.001),i=Math.floor(fx),j=Math.floor(fy),tx=fx-i,ty=fy-j,k=j*TW+i;
   return(terr[k]*(1-tx)+terr[k+1]*tx)*(1-ty)+(terr[k+TW]*(1-tx)+terr[k+TW+1]*tx)*ty}
@@ -885,7 +887,7 @@ const reg=(()=>{const RG={towns:[],piers:[],boathouses:[],hides:[],stations:[],s
   const isOpen=g=>g===TY.GRASS||g===TY.BANK||g===TY.FIELD||g===TY.PARK;
   // slopes too steep to walk or drive on are rock (from the 4 m terrain samples)
   {const sl=new Float32Array(TW*TH);for(let j=1;j<TH-1;j++)for(let i=1;i<TW-1;i++){const k=j*TW+i;sl[k]=hypot(terr[k+1]-terr[k-1],terr[k+TW]-terr[k-TW])/(2*TC)}
-   for(let y=RY0;y<MAPH;y++){const j=Math.min(TH-1,Math.round((y+0.5-RY0)/TC));for(let x=0;x<MAP;x++){const i=y*MAP+x;if(!isOpen(grid[i]))continue;const k=j*TW+Math.min(TW-1,Math.round((x+0.5)/TC));if(terr[k]>0.6&&sl[k]>0.95)grid[i]=TY.SOLID}}
+   for(let y=RY0;y<MAPH;y++){const j=Math.min(TH-1,Math.round((y+0.5-RY0)/TC));for(let x=0;x<MAP;x++){const i=y*MAP+x;if(!isOpen(grid[i]))continue;const k=j*TW+Math.min(TW-1,Math.round((x+0.5)/TC));if(terr[k]>0.6&&sl[k]>1.9)grid[i]=TY.SOLID}}
    RG.slope=(x,y)=>{const i=clamp(Math.round(x/TC),0,TW-1),j=clamp(Math.round((y-RY0)/TC),0,TH-1);return sl[j*TW+i]}}
   // ---- the BOB railway: out of the Taubenberg tunnel, through Gmund station, along the east shore to the terminus at Tegernsee ----
   const RAIL=smoothPts(RAIL_CTRL,3);
@@ -1024,7 +1026,7 @@ const reg=(()=>{const RG={towns:[],piers:[],boathouses:[],hides:[],stations:[],s
   // ---- benches along the shore in the towns, street lamps in the villages ----
   {const LC=cumLen(LAKE),LL=LC[LC.length-1];for(let s=0;s<LL;s+=RR(18,30)){const p=pointAt(LAKE,LC,s);const nx=p.ty,ny=-p.tx;if(!townAt(p.x,p.y))continue;const x=p.x+nx*5,y=p.y+ny*5;
       if(at(x,y)===TY.BANK||at(x,y)===TY.GRASS){let ok=true;for(const q of props)if(q.reg&&Math.abs(q.x-x)<3&&Math.abs(q.y-y)<3){ok=false;break}if(ok)props.push({k:'bench',x,y,a:Math.atan2(ny,nx)+Math.PI/2,r:0.9,deco:true,reg:true})}}}
-  for(const e of edges){const r=roads[e.road];if(!r.reg||e.mw||r.rest)continue;for(const side of[1,-1])for(let s=e.clearA+4;s<e.len-e.clearB-4;s+=34){const p=pointAt(e.pts,e.cum,s);if(!townAt(p.x,p.y))continue;const nx=-p.ty*side,ny=p.tx*side,o=e.w/2+0.7,x=p.x+nx*o,y=p.y+ny*o;if(at(x,y)!==TY.WALK)continue;props.push({k:'lamp',x,y,nx:-nx,ny:-ny,r:0.25,reg:true})}}
+  const RL=[];for(const e of edges){const r=roads[e.road];if(!r.reg||e.mw||r.rest)continue;for(const side of[1,-1])for(let s=e.clearA+4;s<e.len-e.clearB-4;s+=34){const p=pointAt(e.pts,e.cum,s);if(!townAt(p.x,p.y))continue;const nx=-p.ty*side,ny=p.tx*side,o=e.w/2+0.7,x=p.x+nx*o,y=p.y+ny*o;if(at(x,y)!==TY.WALK||RL.some(q=>Math.abs(q[0]-x)<6&&Math.abs(q[1]-y)<6))continue;RL.push([x,y]);props.push({k:'lamp',x,y,nx:-nx,ny:-ny,r:0.25,reg:true})}}
   // ---- town signs at the entrances, the sign at the end of the Autobahn ----
   {const sgn=(x,y,a,text,kind)=>RG.signs.push({x,y,a,text,kind});sgn(1272,2196,Math.PI/2,'Ende der Autobahn','mw');sgn(1240,2262,0.9,'Tegernsee 8 km','dir');sgn(1286,1118,Math.PI/2,'A8 Tegernsee · Salzburg','dir');
    for(const[T,x,y,a]of[['Gmund a. Tegernsee',1062,2420,-2.3],['Tegernsee',1172,2752,1.1],['Bad Wiessee',800,2800,1.9],['Rottach-Egern',1238,3340,1.6],['Kreuth',1520,3735,0.9]])sgn(x,y,a,T,'town')}
