@@ -1043,7 +1043,7 @@ function regionLandmark(L){
       const st=(W.reg.stations||[]).find(s=>L.name.endsWith(s.name));if(st){const P=st.pts,roofM=lam('#5d4532'),post=lam('#3e4248');const n=P.length,i0=Math.floor(n*0.25),i1=Math.floor(n*0.75);
         for(let i=i0;i<i1;i++){const a=P[i],b=P[i+1];if(!b)break;const ang=-Math.atan2(b[1]-a[1],b[0]-a[0]),len=hypot(b[0]-a[0],b[1]-a[1]);addMesh(new THREE.BoxGeometry(len+0.05,0.2,3.6),roofM,(a[0]+b[0])/2,3.4,(a[1]+b[1])/2,{ry:ang});if(i%3===0)addMesh(new THREE.CylinderGeometry(0.09,0.09,3.3,6),post,a[0],1.65,a[1])}
         // platform edge
-        const g=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P.map(p=>new THREE.Vector3(p[0],0.25,p[1]))),P.length*2,0.3,4);addMesh(g,lam('#c8c3b8'),0,0,0,{noShadow:true})}
+        for(let i=0;i+1<P.length;i++){const a=P[i],b=P[i+1],len=hypot(b[0]-a[0],b[1]-a[1]),ang=-Math.atan2(b[1]-a[1],b[0]-a[0]);addMesh(new THREE.BoxGeometry(len+0.3,0.4,3.2),lam('#bdb8ad'),(a[0]+b[0])/2,0.2,(a[1]+b[1])/2,{ry:ang,noShadow:true})}}
       if(L.terminus){const R=W.reg.rail,e=W.pointAt(R.pts,R.cum,R.len-0.8);const a=-Math.atan2(e.ty,e.tx);addMesh(new THREE.BoxGeometry(0.5,1.1,3),lam('#b8352c'),e.x,0.55,e.y,{ry:a})}break}
     case'wallbergbahn':{const[x0,z0,x1,z1]=L.box;texturedBox(x0,z0,x1,z1,8,'#e6e2da',0,1);addMesh(new THREE.BoxGeometry(x1-x0+2,0.6,z1-z0+2),lam('#5a3d26'),(x0+x1)/2,8.3,(z0+z1)/2);
       const lb=labelSprite('Wallbergbahn','rgba(180,30,30,.88)','#fff',1.4);lb.position.set((x0+x1)/2,11.5,(z0+z1)/2);scene.add(lb);
@@ -1489,13 +1489,37 @@ function campusBuild(C){
 // railway: station building (front + concourse), open glass hall over the platforms, tracks with sleepers, catenary, tunnel portal
 function railwayBuild(Rr,box){
   const[x0,z0,x1,z1]=box,hx0=Rr.hall[0],hx1=Rr.hall[2],hz0=Rr.hall[1],hz1=Rr.hall[3],stone='#b9b2a5';
-  texturedBox(x0,z0,x1,hz0-2,18,stone);texturedBox(hx1,hz0-2,x1,z1,18,stone);
+  // the station building: the front range on the Arnulfstraße with a gate through to the concourse, the concourse hall open to the Bahnhofplatz
+  const C2=Rr.concourse||[hx1,hz0-2,x1,z1-2];
+  // front ranges in glass and light stone (offices over the gates), each gate a tall glazed entrance hall with a canopy, the name and a clock
+  const front='#d8d4cb';texturedBox(x0,z0,314,hz0-2,18,front,0,2);texturedBox(326,z0,x1,hz0-2,18,front,0,2);
+  texturedBox(312,668,314,z1,18,front,0,2);texturedBox(326,668,x1,z1,18,front,0,2);
+  const glassM=new THREE.MeshPhongMaterial({color:'#5d7d96',specular:new THREE.Color('#9fb5c6'),shininess:90,transparent:true,opacity:0.55,emissive:new THREE.Color('#1c2a36'),side:THREE.DoubleSide,depthWrite:false});
+  for(const[zf,zb,nz]of[[z0,hz0-2,-1],[z1,668,1]]){const zc=(zf+zb)/2,zl=Math.abs(zb-zf);
+    addMesh(new THREE.BoxGeometry(13,1.4,zl),lam('#bfbab0'),320,18.3,zc);   // the roof over the entrance hall
+    const gl=new THREE.Mesh(new THREE.PlaneGeometry(12,10),glassM);gl.position.set(320,13,zf+nz*0.02);if(nz<0)gl.rotation.y=Math.PI;gl.renderOrder=5;scene.add(gl);
+    for(let x=314.2;x<=326;x+=2.95)addMesh(new THREE.BoxGeometry(0.22,18.6,0.4),lam('#4a525a'),x,9.3,zf+nz*0.1,{noShadow:true});
+    for(const y of[8,12.5])addMesh(new THREE.BoxGeometry(12,0.25,0.4),lam('#4a525a'),320,y,zf+nz*0.1,{noShadow:true});
+    addMesh(new THREE.BoxGeometry(16,0.35,5),lam('#9aa1a8'),320,5.4,zf+nz*2.5);for(const dx of[-7.5,7.5])addMesh(new THREE.CylinderGeometry(0.12,0.12,5.4,8),lam('#4a525a'),320+dx,2.7,zf+nz*4.8);
+    const tx2=canvasTex(512,96,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#f4f1e8';g.font='bold 66px "Barlow Condensed",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('HAUPTBAHNHOF',w/2,52)});
+    const nm=new THREE.Mesh(new THREE.PlaneGeometry(13,2.4),new THREE.MeshLambertMaterial({map:tx2,transparent:true,emissiveMap:tx2,emissive:new THREE.Color('#ffffff')}));nm.position.set(320,16.6,zf+nz*0.35);if(nz<0)nm.rotation.y=Math.PI;scene.add(nm);
+    const ck=addMesh(new THREE.CylinderGeometry(1,1,0.2,24),lam('#f4f2ea',{emissive:'#3a382e'}),327.6,14.5,zf+nz*0.4,{rx:Math.PI/2,noShadow:true});void ck;addMesh(new THREE.BoxGeometry(0.1,0.75,0.05),lam('#111'),327.6,14.7,zf+nz*0.52,{noShadow:true});addMesh(new THREE.BoxGeometry(0.55,0.1,0.05),lam('#111'),327.8,14.5,zf+nz*0.52,{noShadow:true})}
+  // the BOB ticket counter just inside the concourse
+  {addMesh(new THREE.BoxGeometry(1.6,2.1,0.9),lam('#1f4f9c'),322.5,1.05,638.2);addMesh(new THREE.BoxGeometry(1.6,0.25,0.95),lam('#f2c230'),322.5,2.2,638.2);const lb=labelSprite('BOB · Fahrkarten','rgba(31,79,156,.92)','#fff',0.8);lb.position.set(322.5,3.4,638.2);scene.add(lb)}
+  {const zc=(hz0-2+668)/2,zl=668-(hz0-2);addMesh(new THREE.BoxGeometry(x1-310,1.2,zl+1),lam('#8e8a82'),(x1+310)/2,16.4,zc);   // the roof of the hall
+   addMesh(new THREE.BoxGeometry(1.4,9.5,zl),lam(stone),x1-0.7,12.2,zc);addMesh(new THREE.BoxGeometry(0.2,5.6,zl-4),new THREE.MeshLambertMaterial({color:'#6f8ea6',emissive:'#1a2430'}),x1+0.05,12.4,zc);
+   for(let z=hz0+1;z<668;z+=7.7)addMesh(new THREE.BoxGeometry(1.0,7.5,1.0),lam('#a39c90'),x1-0.6,3.75,z);
+   for(let z=hz0+3;z<668;z+=11)addMesh(new THREE.CylinderGeometry(0.3,0.36,15.8,8),lam('#59626b'),316,7.9,z);
+   const tex=canvasTex(512,96,(g,w,h)=>{g.fillStyle='rgba(0,0,0,0)';g.clearRect(0,0,w,h);g.fillStyle='#f4f1e8';g.font='bold 64px "Barlow Condensed",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('HAUPTBAHNHOF',w/2,52)});
+   const sign=new THREE.Mesh(new THREE.PlaneGeometry(30,5.6),new THREE.MeshLambertMaterial({map:tex,transparent:true,emissiveMap:tex,emissive:new THREE.Color('#ffffff')}));sign.position.set(x1+0.25,15.2,zc);sign.rotation.y=Math.PI/2;scene.add(sign);
+   for(const zz of[620,670]){const g=canvasTex(256,64,(c,w,h)=>{c.fillStyle='#1f4f9c';c.fillRect(0,0,w,h);c.fillStyle='#fff';c.font='bold 30px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('Eingang · Gleise',w/2,33)});
+     const pl=new THREE.Mesh(new THREE.PlaneGeometry(6,1.5),new THREE.MeshLambertMaterial({map:g}));pl.position.set(320,9.3,zz<640?z0-0.06:z1+0.06);pl.rotation.y=zz<640?Math.PI:0;scene.add(pl)}}
   // hall: columns and a translucent barrel roof, open to the west
   for(let x=hx0+4;x<hx1;x+=13)for(const z of[hz0+0.6,hz1-0.6,648])addMesh(new THREE.CylinderGeometry(0.35,0.45,10,8),lam('#59626b'),x,5,z);
   {const g=new THREE.CylinderGeometry(1,1,1,24,1,true,0,Math.PI);const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:'#9fc2d6',transparent:true,opacity:0.5,side:THREE.DoubleSide,depthWrite:false}));m.rotation.set(0,0,Math.PI/2);m.scale.set((hz1-hz0)/2,hx1-hx0,6);m.position.set((hx0+hx1)/2,10,(hz0+hz1)/2);m.renderOrder=6;scene.add(m);
     for(let x=hx0;x<=hx1;x+=13){const rib=new THREE.Mesh(new THREE.TorusGeometry(1,0.012,4,24,Math.PI),lam('#4d555d'));rib.rotation.set(0,Math.PI/2,0);rib.scale.set((hz1-hz0)/2,6,1);rib.position.set(x,10,(hz0+hz1)/2);scene.add(rib)}}
   const sg=labelSprite('MÜNCHEN HBF','rgba(20,40,90,.9)','#fff',1.6);sg.position.set(hx0+2,14,648);scene.add(sg);
-  // platforms with a white edge line
+  // platforms with a white edge line, and the cross platform behind the buffer stops
   for(const[a,b,c,d]of Rr.platforms){addMesh(new THREE.BoxGeometry(c-a,0.4,d-b),lam('#b7b3aa'),(a+c)/2,0.2,(b+d)/2);for(const z of[b+0.25,d-0.25])addMesh(new THREE.BoxGeometry(c-a,0.02,0.18),lam('#f2efe6'),(a+c)/2,0.41,z,{noShadow:true});
     for(let x=a+12;x<c-8;x+=24){addMesh(new THREE.BoxGeometry(0.15,2.6,0.15),lam('#3d4248'),x,1.7,(b+d)/2);const sb=labelSprite('Gleis '+(Rr.platforms.indexOf(Rr.platforms.find(p=>p[1]===b))*2+1)+' · '+(Rr.platforms.indexOf(Rr.platforms.find(p=>p[1]===b))*2+2),'rgba(20,40,90,.9)','#fff',0.45);sb.position.set(x,3.3,(b+d)/2);scene.add(sb)}}
   // tracks: ballast, sleepers (instanced), two rails each
@@ -2522,7 +2546,7 @@ const WGEO={
   bat:mergeGeos([{g:cyl(0.055,0.03,0.85,8),color:'#b88a55',m:tm(0,-1.02,0)}]),
   grenade:mergeGeos([{g:new THREE.SphereGeometry(0.06,8,6),color:'#3e5a33',m:tm(0,-0.68,0)}]),
   molotov:mergeGeos([{g:cyl(0.035,0.045,0.18,8),color:'#5c8a3a',m:tm(0,-0.7,0)},{g:new THREE.BoxGeometry(0.03,0.07,0.03),color:'#e8e2d0',m:tm(0,-0.82,0)}])};
-const WKIND=[null,'pistol','shotgun','mp','grenade','bat','rifle','molotov'];
+const WKIND=[null,'pistol','shotgun','mp','grenade','bat','rifle','molotov',null,'rifle'];
 const phoneGeo=mergeGeos([{g:new THREE.BoxGeometry(0.07,0.13,0.016),color:'#16171a'},{g:new THREE.BoxGeometry(0.058,0.11,0.004),color:'#3a5a7a',m:tm(0,0,0.009)}]);
 const pedObjs=new Map();const bloodGeo=new THREE.CircleGeometry(1,20);bloodGeo.rotateX(-Math.PI/2);const bloodMat=new THREE.MeshBasicMaterial({color:'#5a0d0d',transparent:true,opacity:0.78,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
 function pedObj(p){
@@ -2551,7 +2575,7 @@ const GAIT=(()=>{const K={wh:[[0,22],[0.12,18],[0.3,4],[0.5,-10],[0.6,-12],[0.7,
       tab[i]=0.5*((2*p1[1])+(-p0[1]+p2[1])*u+(2*p0[1]-5*p1[1]+4*p2[1]-p3[1])*u2+(-p0[1]+3*p1[1]-3*p2[1]+p3[1])*u3)}
     out[k]=t=>{const x=t*N,i=Math.floor(x)%N,f=x-Math.floor(x);return tab[i]+(tab[(i+1)%N]-tab[i])*f}}
   return out})();
-function posePed(o,p,isPlayer){posePed0(o,p,isPlayer);const hz=W.hillAt(p.x,p.y)+W.bridgeH(p.x,p.y);if(hz){o.g.position.y+=hz;if(o.pool)o.pool.position.y+=hz}}   // walking up the Monopteros hill
+function posePed(o,p,isPlayer){posePed0(o,p,isPlayer);const hz=W.hillAt(p.x,p.y)+W.bridgeH(p.x,p.y)+(W.platAt?W.platAt(p.x,p.y):0);if(hz){o.g.position.y+=hz;if(o.pool)o.pool.position.y+=hz}}   // walking up the Monopteros hill
 const wrapA=a=>{a=(a+Math.PI)%(Math.PI*2);if(a<0)a+=Math.PI*2;return a-Math.PI};
 function posePed0(o,p,isPlayer){
   const T=S.G.time,dt=frameDt,idn=typeof p.id==='number'?p.id:0;
@@ -2717,14 +2741,14 @@ function updateCamera(dt){
   if(chase&&heading!==null&&!(!inVeh&&cam.freeT>0)){const want=heading+Math.PI/2;let d=want-cam.base;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;cam.base+=d*(1-Math.exp(-(inVeh?3.2:1.6)*dt))}
   else if(!chase){let d=-cam.base;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;cam.base+=d*(1-Math.exp(-4*dt));cam.look=0;cam.lookP=0}
   if(chase&&inVeh&&cam.lookHold<=0&&speed>3){const k=Math.exp(-2.2*dt);cam.look*=k;cam.lookP*=k}
-  if(chase&&!inVeh&&cam.lookHold<=0)cam.lookP*=Math.exp(-0.8*dt);
+  // (on foot the up/down look stays where you put it, like the turn)
   cam.yaw=cam.base+cam.look;
   const veh=P.inCar||P.rideCar,foot=!veh&&G.state!=='menu';const zoom=IH.settings.zoom||1;
   const pc=veh&&veh.t.plane?veh:null;if(!pc)camAlt=lerp(camAlt,0,1-Math.exp(-3*dt));
   const az=pc?(cam.airZoom||1)*(pc.type==='kampfjet'?1.3:1):1;   // aircraft: pinch zoom (two fingers); the fast fighter sits a bit further away by default
   let dist=chase?(foot?12:pc?(pc.t.len*0.9+14)*az:16+speed*0.3):(foot?66:G.state==='menu'?150:(pc?(80+pc.t.len*1.2+camAlt*0.5)*az:92+speed*1.25))*zoom;dist=Math.min(dist,chase?(pc?70*Math.max(1,az):32):(pc?260*Math.max(1,az):170));
   lastDist=lerp(lastDist,dist,1-Math.exp(-1.5*dt));if(cam.snap){lastDist=dist}
-  const pitch=chase?clamp((foot?0.42:0.36)+cam.lookP,0.08,1.05):G.state==='menu'?0.85:1.13;
+  const pitch=chase?clamp((foot?0.42:0.36)+cam.lookP,-0.08,1.25):G.state==='menu'?0.85:1.13;
   const ahead=chase?0:Math.min(18,speed*0.45);
   const sp=hypot(vx,vy)||1;
   const lx=tx+(sp>1?vx/sp*ahead:0),ly=ty+(sp>1?vy/sp*ahead:0);
@@ -2733,7 +2757,9 @@ function updateCamera(dt){
   if(chase&&!(pc&&camAlt>3)){let free=hd;for(let s=1.5;s<=hd;s+=0.75){const g=W.at(lx-fx*s,ly-fy*s);if(g===W.TY.BUILD||g===W.TY.SOLID){free=Math.max(2.2,s-1.4);break}}camHD=Math.min(lerp(camHD,free,1-Math.exp(-8*dt)),free);hd=camHD}else camHD=hd;
   const pv=P.inCar||null,hz=pc?0:W.hillAt(tx,ty)+(pv&&pv.layer==='low'?0:W.bridgeH(tx,ty));
   const want=new THREE.Vector3(lx-fx*hd,Math.sin(pitch)*lastDist+(chase?1.5:0)+camAlt+hz,ly-fy*hd);
-  const wantLook=new THREE.Vector3(lx+(chase?fx*6:0),(chase?1.4:0)+camAlt*(chase?1:0.85)+hz,ly+(chase?fy*6:0));
+  const lookUp=chase&&!pc?Math.max(0,0.22-pitch)*30:0;   // looking up: the aim point rises (the mountains, the sky)
+  if(chase)want.y=Math.max(want.y,W.hillAt(want.x,want.z)+1.1);   // never into a slope
+  const wantLook=new THREE.Vector3(lx+(chase?fx*6:0),(chase?1.4:0)+camAlt*(chase?1:0.85)+hz+lookUp,ly+(chase?fy*6:0));
   // fast aircraft: carry the camera along with the vehicle first, so the smoothing only acts on the offset (no lag that loses the plane)
   if(pc&&camPrev&&!cam.snap){const mx=tx-camPrev.x,my=ty-camPrev.y;if(Math.abs(mx)+Math.abs(my)<40){camPos.x+=mx;camPos.z+=my;lookPos.x+=mx;lookPos.z+=my}}camPrev={x:tx,y:ty};
   const k=cam.snap?1:1-Math.exp(-6*dt);camPos.lerp(want,k);lookPos.lerp(wantLook,k);cam.snap=false;
@@ -2747,6 +2773,11 @@ function updateCamera(dt){
    _sC.set(lookPos.x,0,lookPos.z);if(sun.castShadow&&shadowSpan>0){const tx=2*shadowSpan/sun.shadow.mapSize.x;const a=Math.round(_sC.dot(_sR)/tx)*tx,b=Math.round(_sC.dot(_sU)/tx)*tx,d=_sC.dot(_sF);_sC.copy(_sR).multiplyScalar(a).addScaledVector(_sU,b).addScaledVector(_sF,d)}
    sun.target.position.copy(_sC);sun.position.set(_sC.x+sd.x*180,_sC.y+sd.y*180,_sC.z+sd.z*180)}
   if(R3.camOverride){const o=typeof R3.camOverride==="function"?R3.camOverride():R3.camOverride;camera.position.set(o[0],o[1],o[2]);camera.lookAt(o[3],o[4],o[5])}
+  // riding the BOB: a high view from behind the train, above the trees
+  if(IH.alpen&&IH.alpen.riding&&IH.alpen.riding()){const cs=IH.alpen.trainCars();if(cs.length){const T=IH.alpen.train,lead=T.dir>0?cs.reduce((a,b)=>a):cs[cs.length-1],dx=Math.cos(lead.a)*T.dir,dz=Math.sin(lead.a)*T.dir;
+      const want=new THREE.Vector3(lead.x-dx*34,W.terrainAt(lead.x,lead.y)+20,lead.y-dz*34),look=new THREE.Vector3(lead.x+dx*30,2,lead.y+dz*30);
+      if(!R3._ride){R3._ride={p:want.clone(),l:look.clone()}}const k=1-Math.exp(-3*dt);R3._ride.p.lerp(want,k);R3._ride.l.lerp(look,k);camera.position.copy(R3._ride.p);camera.lookAt(R3._ride.l)}}
+  else R3._ride=null;
   // looking through the scope: from the eye, along the aim, narrow field of view; the rifle kicks up after a shot
   {const sc=R3.scope;if(sc&&sc.on&&sc.x!==undefined){sc.kick=(sc.kick||0)*Math.exp(-6*dt);const pi=sc.apitch+sc.kick*0.05,cp=Math.cos(pi);camera.position.set(sc.x,sc.z,sc.y);camera.lookAt(sc.x+Math.cos(sc.ayaw)*cp*100,sc.z+Math.sin(pi)*100,sc.y+Math.sin(sc.ayaw)*cp*100);if(camera.fov!==sc.fov){camera.fov=sc.fov;camera.updateProjectionMatrix()}scopeWas=true}
    else if(scopeWas){camera.fov=38;camera.updateProjectionMatrix();scopeWas=false}}

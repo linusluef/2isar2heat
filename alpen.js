@@ -15,7 +15,7 @@ const inValley=(x,y)=>y>W.RY0+60;
 /* ================= state (saved with the game) ================= */
 const ST={rod:false,bait:0,license:false,rifle:false,ammo:0,catch:[],game:[],boats:[],book:{},best:{}};
 A.state=()=>JSON.parse(JSON.stringify(ST));
-A.load=s=>{Object.assign(ST,{rod:false,bait:0,license:false,rifle:false,ammo:0,catch:[],game:[],boats:[],book:{},best:{}},s||{});boatsSpawned=false;scopeOff();fishStop()};
+A.load=s=>{Object.assign(ST,{rod:false,bait:0,license:false,rifle:false,ammo:0,catch:[],game:[],boats:[],book:{},best:{}},s||{});if(ST.ammo>0){P.ammo[9]=(P.ammo[9]||0)+ST.ammo;ST.ammo=0}boatsSpawned=false;scopeOff();fishStop()};
 const save=()=>S.save();
 A.gear=ST;
 
@@ -53,8 +53,8 @@ S.SHOP.jagd={title:'Jagd & Fischerei',items:[
   {id:'rute',name:'Angelrute',desc:'Teleskoprute mit Rolle, Schnur und Pose. Angeln am Ufer, am Steg oder vom Boot.',price:90,have:()=>ST.rod,buy:()=>{ST.rod=true;ST.bait+=10;save()}},
   {id:'koeder',name:'20 Köder',desc:'Würmer und Maden. Ein Köder pro Wurf.',price:12,buy:()=>{ST.bait+=20;save()}},
   {id:'schein',name:'Jagdschein',desc:'Ohne Jagdschein ist jeder Schuss auf Wild Wilderei – und die Polizei weiß das.',price:600,have:()=>ST.license,buy:()=>{ST.license=true;save()}},
-  {id:'gewehr',name:'Jagdgewehr mit Zielfernrohr',desc:'Repetierbüchse, 4- bis 12-fach. Zielen durchs Zielfernrohr.',price:2800,have:()=>ST.rifle,need:()=>ST.license?null:'Erst den Jagdschein kaufen',buy:()=>{ST.rifle=true;ST.ammo+=20;save()}},
-  {id:'patronen',name:'20 Patronen',desc:'Kaliber .308, für alles vom Reh bis zum Hirsch.',price:60,need:()=>ST.rifle?null:'Erst ein Gewehr kaufen',buy:()=>{ST.ammo+=20;save()}}]};
+  {id:'gewehr',name:'Jagdgewehr mit Zielfernrohr',desc:'Repetierbüchse, 4- bis 12-fach. Zielen durchs Zielfernrohr.',price:2800,have:()=>ST.rifle,need:()=>ST.license?null:'Erst den Jagdschein kaufen',buy:()=>{ST.rifle=true;P.ammo[9]=(P.ammo[9]||0)+20;P.weapon=9;save()}},
+  {id:'patronen',name:'20 Patronen',desc:'Kaliber .308, für alles vom Reh bis zum Hirsch.',price:60,need:()=>ST.rifle?null:'Erst ein Gewehr kaufen',buy:()=>{P.ammo[9]=(P.ammo[9]||0)+20;save()}}]};
 const fishValue=f=>Math.round(f.kg*(FISH.find(q=>q.id===f.id)||{pk:8}).pk*(f.kg>=(FISH.find(q=>q.id===f.id)||{kg:[0,1]}).kg[1]*0.8?1.3:1));
 const gameValue=g=>{const d=GAME[g.id];return Math.round((d.pelt||g.kg*d.pk)+(g.trophy?d.trophy||0:0))};
 S.SHOP.fisch={title:'Fischerei',items:[{id:'verkauf',name:'Fang verkaufen',get desc(){return ST.catch.length?ST.catch.length+' Fische, '+ST.catch.reduce((s,f)=>s+f.kg,0).toFixed(1)+' kg: '+ST.catch.map(f=>f.name).filter((v,i,a)=>a.indexOf(v)===i).join(', '):'Deine Kühlbox ist leer.'},
@@ -70,7 +70,7 @@ A.shopItems=kind=>{if(kind!=='zug')return null;const s=G.shopNear;if(!s)return[]
   const opts=s.st==='hbf'?[['gmund','Nach Gmund am Tegernsee',9],['tegernsee','Nach Tegernsee',12]]:s.st==='gmund'?[['hbf','Nach München Hbf',9],['tegernsee','Nach Tegernsee',3]]:[['hbf','Nach München Hbf',12],['gmund','Nach Gmund',3]];
   return opts.map(([id,name,price])=>({id,name,desc:id==='hbf'?'Über Holzkirchen, etwa eine Stunde – im Spiel ein paar Sekunden.':'Mit der BOB durchs Oberland, Halt am Bahnsteig.',price,buy:()=>{rideStart(s.st,id)}}))};
 // ticket counters at the Hauptbahnhof and the two stations in the valley
-{const hbf=W.rail?{x:282,y:636.5}:null;if(hbf)W.shops.push({k:'zug',name:'BOB-Fahrkarten',x:hbf.x,y:hbf.y,st:'hbf',reg:true});
+{const hbf=W.rail?{x:322.5,y:640.2}:null;if(hbf)W.shops.push({k:'zug',name:'BOB-Fahrkarten',x:hbf.x,y:hbf.y,st:'hbf',reg:true});
  for(const st of RG.stations){const P0=st.pts[Math.floor(st.pts.length/2)];W.shops.push({k:'zug',name:'Bahnhof '+st.name,x:P0[0],y:P0[1],st:st.name==='Gmund'?'gmund':'tegernsee',reg:true})}}
 
 /* ================= your boats: moored at the landing stages ================= */
@@ -127,7 +127,7 @@ function rideStart(from,to){if(TR.ride)return;G.paused=false;const sh=$('shop');
   TR.ride={from,to,pending:true};fadeTo(true,from==='hbf'?'Bayerische Oberlandbahn · München Hbf – Holzkirchen – Gmund – Tegernsee':to==='hbf'?'Bayerische Oberlandbahn · Richtung München Hbf':'Bayerische Oberlandbahn');
   sfx('beep',0.4);G.cut=true;P.hidden=true;
   setTimeout(()=>{
-    if(from==='hbf'){TR.phase='run';TR.dir=1;TR.s=-TR.len-5;TR.target=R.sG;TR.spd=VMAX;TR.vis=true;if(to==='tegernsee')TR.skipG=true}
+    if(from==='hbf'){TR.phase='run';TR.dir=1;TR.s=TR.len+75;TR.target=R.sG;TR.spd=VMAX;TR.vis=true;if(to==='tegernsee')TR.skipG=true}
     else{const here=from==='gmund'?R.sG:R.sT-3;TR.s=here;TR.spd=0;TR.vis=true;if(to==='hbf'){TR.phase='stop';TR.t=2;TR.dir=from==='gmund'?-1:-1}else{TR.phase='stop';TR.t=2;TR.dir=to==='tegernsee'?1:-1}}
     TR.ride.pending=false;TR.ride.on=true;fadeTo(false);banner('BOB','Nächster Halt: '+(to==='hbf'?'München Hbf':to==='gmund'?'Gmund':'Tegernsee'),'#7fb8ff')},1100)}
 function rideArrive(){const r=TR.ride;if(!r||!r.on)return;const at=TR.target<0?'tunnel':Math.abs(TR.s-R.sG)<3?'gmund':'tegernsee';
@@ -138,7 +138,7 @@ function rideArrive(){const r=TR.ride;if(!r||!r.on)return;const at=TR.target<0?'
   else if(at==='gmund'){TR.t=8}}
 // skip most of the ride: jump to just before the next stop (or the tunnel)
 function rideSkip(){const r=TR.ride;if(!r)return;TR.skipped=true;const stops=[R.sG,R.sT-3];
-  if(r.to==='hbf'){TR.skipG=true;TR.dir=-1;TR.target=-TR.len-10;TR.s=Math.min(TR.s,40);TR.spd=10}
+  if(r.to==='hbf'){TR.skipG=true;TR.dir=-1;TR.target=-TR.len-10;TR.s=Math.min(TR.s,TR.len+90);TR.spd=10}
   else{const goal=r.to==='gmund'?stops[0]:stops[1];if(r.to==='tegernsee')TR.skipG=true;TR.dir=Math.sign(goal-TR.s)||1;TR.target=goal;TR.s=goal-TR.dir*35;TR.spd=9}fadeTo(true);setTimeout(()=>fadeTo(false),350)}
 function placeOn(x,y){P.x=x;P.y=y;P.lx=x;P.ly=y;P.vx=P.vy=0;IH.cam.snap=true}
 function endRide(){TR.ride=null;TR.skipG=false;TR.skipped=false;G.cut=false;P.hidden=false;S.save()}
@@ -219,13 +219,13 @@ $('scIn').addEventListener('click',()=>{zi=Math.min(2,zi+1);setZoom()});$('scOut
 const hb=$('scHold');hb.addEventListener('pointerdown',e=>{e.preventDefault();scope.hold=1;hb.classList.add('on')});for(const ev of['pointerup','pointercancel','pointerleave'])hb.addEventListener(ev,()=>{scope.hold=0;hb.classList.remove('on')});
 $('scFire').addEventListener('pointerdown',e=>{e.preventDefault();shoot()});$('scClose').addEventListener('click',()=>scopeOff());
 window.addEventListener('keydown',e=>{if(!scope.on)return;if(e.code==='Space'){e.preventDefault();shoot()}else if(e.code==='Escape'||e.code==='KeyQ')scopeOff();else if(e.code==='KeyE'){zi=(zi+1)%3;setZoom()}});
-function scopeOn(){if(!ST.rifle||P.inCar||G.state!=='play')return;scope.on=true;scope.yaw=P.a;scope.pitch=-0.02;zi=0;setZoom();scope.breath=1;scUI.hidden=false;IH.r3.scope=scope;sfx('pick',0.5);$('scAmmo').textContent=ST.ammo+' Patronen'}
+function scopeOn(){if(!ST.rifle||P.weapon!==9||P.inCar||G.state!=='play')return;scope.on=true;scope.yaw=P.a;scope.pitch=-0.02;zi=0;setZoom();scope.breath=1;scUI.hidden=false;IH.r3.scope=scope;sfx('pick',0.5);$('scAmmo').textContent=(P.ammo[9]||0)+' Patronen'}
 function scopeOff(){scope.on=false;scUI.hidden=true;if(IH.r3)IH.r3.scope=null;scope.hold=0}
 A.scopeOff=scopeOff;
 function eye(){const z=W.terrainAt(P.x,P.y)+1.55;return{x:P.x+Math.cos(scope.yaw)*0.3,y:P.y+Math.sin(scope.yaw)*0.3,z}}
 function aimDir(){const sw=scope.sway;return{yaw:scope.yaw+sw.x,pitch:scope.pitch+sw.y}}
 scope.sway={x:0,y:0};
-function scopeStep(dt){if(!scope.on)return;if(P.inCar||G.state!=='play'){scopeOff();return}
+function scopeStep(dt){if(!scope.on)return;if(P.inCar||G.state!=='play'||P.weapon!==9){scopeOff();return}
   P.vx=P.vy=0;P.a=scope.yaw;scope.cool-=dt;
   // breathing sway; holding the breath steadies the crosshair for a few seconds
   if(scope.hold){scope.breath=Math.max(0,scope.breath-dt/4)}else scope.breath=Math.min(1,scope.breath+dt/3);
@@ -245,8 +245,8 @@ function rayHit(e,dir,maxD){const cp=Math.cos(dir.pitch),dx=Math.cos(dir.yaw)*cp
     for(const p of peds){if(Math.abs(p.x-x)<0.4&&Math.abs(p.y-y)<0.4&&z-gz<1.85)return{d,x,y,z,ped:p}}
     for(const c of S.activeCars){if(Math.abs(c.x-x)<c.t.len&&Math.abs(c.y-y)<c.t.len&&S.pointInCar(c,x,y,0)&&z-gz<(c.z||0)+c.t.ht)return{d,x,y,z,car:c}}}
   return null}
-function shoot(){if(!scope.on||scope.cool>0)return;if(ST.ammo<=0){toast('Keine Patronen mehr – im Jagdgeschäft nachkaufen');sfx('beep',0.4);return}
-  ST.ammo--;scope.cool=1.4;$('scAmmo').textContent=ST.ammo+' Patronen';sfx('gewehr',1,P.x,P.y);emit('shake',0.25);
+function shoot(){if(!scope.on||scope.cool>0)return;if(!(P.ammo[9]>0)){toast('Keine Patronen mehr – im Jagdgeschäft nachkaufen');sfx('beep',0.4);return}
+  P.ammo[9]--;scope.cool=1.4;$('scAmmo').textContent=P.ammo[9]+' Patronen';sfx('gewehr',1,P.x,P.y);emit('shake',0.25);
   const e=eye(),dir=aimDir(),h=rayHit(e,dir,420);scope.kick=1;scare(P.x,P.y,180);
   for(const p of S.peds)if(p.kind==='civ'&&hypot(p.x-P.x,p.y-P.y)<40&&(p.state==='walk'||p.state==='idle')){p.state='flee';p.fleeT=rand(4,7);p.fx=P.x;p.fy=P.y}
   if(!h)return;
@@ -305,7 +305,7 @@ function fishStep(dt){
 let actKey='';
 function actions(){const out=[];if(TR.ride&&TR.ride.on&&TR.phase==='run'&&!TR.skipped)return[['Vorspulen ⏩',rideSkip]];if(G.state!=='play'||G.paused||scope.on||TR.ride)return out;
   if(!FS.on&&canFish())out.push(['Angeln',fishStart]);
-  if(ST.rifle&&!P.inCar&&inValley(P.x,P.y))out.push(['Zielfernrohr',scopeOn]);
+  if(ST.rifle&&P.weapon===9&&!P.inCar&&!P.ride)out.push(['Zielfernrohr',scopeOn]);
   if(!P.inCar){const a=animals.find(a=>a.dead&&a.kind!=='kuh'&&hypot(a.x-P.x,a.y-P.y)<3.2);if(a)out.push(['Wild bergen: '+a.d.name,()=>recover(a)])}
   return out}
 function recover(a){const i=animals.indexOf(a);if(i<0)return;const kg=a.kg;if(ST.game.reduce((s,g)=>s+g.kg,0)+kg>260){toast('Zu schwer – bring erst das Wild zum Wildbret-Händler');return}
@@ -316,10 +316,16 @@ function renderActs(){act.style.display=scope.on?'none':'flex';const list=action
 A.update=dt=>{if(G.state==='menu')return;
   if(!boatsSpawned&&G.state==='play'){boatsSpawned=true;for(const t of ST.boats)spawnBoat(t,false)}
   trainStep(dt);
+  if(TR.ride&&TR.ride.on&&TR.dir<0&&TR.ride.to==='hbf'&&TR.s<TR.len+60&&!TR.ride.dark){TR.ride.dark=true;fadeTo(true,'München Hauptbahnhof')}
   if(TR.ride&&TR.ride.on){const q=railPt(clamp(TR.s-TR.dir*TR.len*0.3,2,R.len-2));if(q){P.x=q.x;P.y=q.y;P.lx=P.x;P.ly=P.y;P.a=Math.atan2(q.ty,q.tx)+(TR.dir<0?Math.PI:0)}}
   // the first time down in the valley
   {const me=P.inCar||P;if(!A.welcomed&&me.y>W.RY0+380&&G.state==='play'){A.welcomed=true;banner('Tegernseer Tal','Landkreis Miesbach · Oberbayern','#9fd36a')}}
   lakeAmbient(dt);animalsStep(dt);scopeStep(dt);fishStep(dt);
+  // shots without the scope hit animals too (the rifle drops them, a pistol needs a few)
+  for(const b of S.bullets){if(b.owner!=='player')continue;const x0=b.x-b.vx*dt,y0=b.y-b.vy*dt,dx=b.x-x0,dy=b.y-y0,L2=dx*dx+dy*dy||1;
+    for(const a of animals){if(a.dead||Math.abs(a.x-b.x)>30||Math.abs(a.y-b.y)>30)continue;const t=clamp(((a.x-x0)*dx+(a.y-y0)*dy)/L2,0,1),d=hypot(x0+dx*t-a.x,y0+dy*t-a.y);if(d>a.d.len*0.32+0.2||b.z>Math.max(1.6,a.d.h*1.3))continue;
+      b.life=0;a.hurt=(a.hurt||0)+b.dmg;if(a.kind==='kuh'){a.dead=true;a.deadT=0;toast('Eine Kuh! Der Bauer ruft die Polizei.');if(S.offense)S.offense('weapon',3,a.x,a.y)}
+      else if(a.hurt>=60){a.dead=true;a.deadT=0;a.fall=a.a;banner('Erlegt',a.d.name+' – hingehen und bergen','#9fd36a');if(!ST.license&&S.offense)S.offense('weapon',2.2,a.x,a.y)}else flee(a,P.x,P.y);break}}
   // a shot in the valley scares the animals
   if(S.input&&S.input.fire&&!P.inCar&&P.weapon>0&&inValley(P.x,P.y))scare(P.x,P.y,140);
   renderActs()};

@@ -473,7 +473,7 @@ for(const el of[$('lookA'),$('lookB')]){
     const dx=e.clientX-q.x,dy=e.clientY-q.y;q.x=e.clientX;q.y=e.clientY;
     const c=IH.cam,k=3.4*(IH.settings.lookSens||1.8)/Math.max(600,innerWidth),inVeh=!!(P.inCar||P.ride);
     if(inVeh)c.look=(c.look||0)+dx*k;else{c.base=(c.base===undefined?c.yaw:c.base)+dx*k;c.freeT=3}
-    c.lookP=clamp((c.lookP||0)+dy*k*0.6,-0.3,0.6);c.lookHold=1.6});
+    c.lookP=clamp((c.lookP||0)+dy*k,-0.55,0.85);c.lookHold=1.6});   // up and down at the same speed as left and right
   const end=e=>{lookPtr.delete(e.pointerId);pinchD=null};el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);el.addEventListener('lostpointercapture',end)}
 $('nextJob').addEventListener('pointerdown',e=>{if(e.target.closest('#storyBtn')){e.preventDefault();e.stopPropagation();if(IH.story)IH.story.toggleNav()}});
 function joyMove(e){const dx=e.clientX-joyX,dy=e.clientY-joyY,d=hypot(dx,dy),Rr=joyR();const k=d>Rr?Rr/d:1;{let vx=dx*k+joyX-ringX,vy=dy*k+joyY-ringY;const vd=hypot(vx,vy);if(vd>Rr){vx*=Rr/vd;vy*=Rr/vd}knob.style.transform='translate('+vx+'px,'+vy+'px)'}let m=Math.min(1,d/Rr);if(m<0.1)m=0;inp.mm=m;inp.mx=dx/(d||1)*m;inp.my=dy/(d||1)*m}

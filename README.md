@@ -375,7 +375,7 @@ The map is now twice as long. South of the city lies the Voralpenland, and beyon
 ### Getting there
 
 - **By car:** take the **A8**. It leaves the A99 where the ring turns west, south-east of the city, and runs straight south. At Holzkirchen the Autobahn ends ("Ende der Autobahn") and the B318 takes you down to Gmund at the north end of the lake. From Gmund the roads run round the whole lake.
-- **By train:** at the Hauptbahnhof, walk to the **BOB-Fahrkarten** sign on the platform and buy a ticket to Gmund or Tegernsee. The Bayerische Oberlandbahn comes out of the Taubenberg tunnel, stops in Gmund and ends at Tegernsee station. To get back, buy a ticket at either station. During the ride, **Vorspulen ⏩** skips to the stop.
+- **By train:** the Hauptbahnhof now looks like a station from every side. The concourse is open towards the Bahnhofplatz (big HAUPTBAHNHOF lettering). The front buildings on the Arnulfstraße and the Bayerstraße have glazed entrance halls with a canopy, the name and a clock, so you can walk straight through to the platforms. People stand on the raised platforms instead of sinking into them. Walk to the blue **BOB · Fahrkarten** counter just inside the concourse and buy a ticket to Gmund or Tegernsee. The Bayerische Oberlandbahn comes out of the Taubenberg tunnel, stops in Gmund and ends at Tegernsee station. To get back, buy a ticket at either station. During the ride the camera follows the train from above and behind, and **Vorspulen ⏩** skips to the stop. The line runs through proper cuttings, so the train no longer passes through hills.
 - **By plane:** the grass airstrip **Flugplatz Gmund** lies north of the railway, east of the B318. It is mown grass with white markers and a windsock, and runs east–west. A small plane is parked at its hangar, and you can land there with anything that lands on grass.
 - **On foot:** walk if you like. It is about 2 km from the edge of the city.
 
@@ -429,7 +429,7 @@ The map is now twice as long. South of the city lies the Voralpenland, and beyon
 
 ### Hunting
 
-- **Licence and rifle:** at Jagd & Fischerei Huber, buy the **Jagdschein** first, then the **Jagdgewehr mit Zielfernrohr** (20 rounds included) and more rounds.
+- **Licence and rifle:** at Jagd & Fischerei Huber, buy the **Jagdschein** first, then the **Jagdgewehr mit Zielfernrohr** (20 rounds included) and more rounds. The Jagdgewehr is a normal weapon: switch to it and away from it with the Waffe button. Only while you hold it does the **Zielfernrohr** button appear. Shots from the hip hit game too.
 - **Game:**
   - **Species:** Reh, Rothirsch, Wildschwein, Gams, Fuchs and Feldhase.
   - **Where they live:**
@@ -450,6 +450,7 @@ The map is now twice as long. South of the city lies the Voralpenland, and beyon
 
 - **If you go down in the valley:** being "wasted" or arrested sends you to Tegernsee instead of back to Munich.
 - **Saving:** your boats, gear, catch and game are saved with the game (and in your account).
+- **Traffic:** the road round the lake has the right of way at every junction, and cars no longer turn into dead-end side streets. There is also much less traffic in the valley than in the city (a few cars instead of a city's worth on the village roads). That ends the traffic jams at Rottach-Egern.
 
 ## Online mode: one global lobby
 
@@ -603,6 +604,7 @@ The map is now twice as long. South of the city lies the Voralpenland, and beyon
 
 ## Controls
 
+- **Looking around:** swiping outside the joystick turns the follow camera left and right, and now also up and down, at the same speed (the look sensitivity setting in the menu applies to both). Swipe down to look up at the mountains and the sky, swipe up to look down from higher. On foot the camera stays where you put it. In a vehicle it swings back behind you once you drive on. The camera never dips into a slope.
 - **Joystick:** the ring appears exactly where your finger lands, and that spot is neutral, so touching never jerks the player in any direction. Near the screen edge the ring stays fully on screen. At rest the ring is no longer cut off at the bottom.
 - **Updates arrive right away:** the game always fetches the newest files from the server instead of an old copy in the browser cache. When an update is detected, the start screen reloads once by itself. The version number is shown below the start buttons.
 

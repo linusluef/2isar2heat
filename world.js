@@ -92,6 +92,11 @@ function terrainRaw(x,y,d){const m=mountH(x,y);let h=m*(0.14*smooth(d/70)+0.86*s
   {const dx=x-PORTAL.x,dy=y-PORTAL.y;if(dx<=1&&dx>-82&&Math.abs(dy)<24)h*=1-(1-smooth((Math.abs(dy)-5)/16))*smooth((dx+80)/15)}
   return Math.max(0,Math.min(250,h))}
 for(let j=0;j<TH;j++)for(let i=0;i<TW;i++){const k=j*TW+i;terr[k]=terrainRaw(i*TC,RY0+j*TC,vdist[k])}
+const RAIL_CTRL=[[1832,2410],[1700,2420],[1560,2428],[1420,2436],[1300,2446],[1230,2462],[1180,2482],[1150,2510],[1136,2545],[1142,2590],[1172,2640],[1210,2700],[1245,2765],[1280,2820],[1305,2848],[1318,2860]];
+{const RP=smoothPts(RAIL_CTRL,2),dm=new Float32Array(TW*TH).fill(1e9),R2=34;
+ for(const[px,py]of RP){const i0=Math.max(0,Math.floor((px-R2)/TC)),i1=Math.min(TW-1,Math.ceil((px+R2)/TC)),j0=Math.max(0,Math.floor((py-R2-RY0)/TC)),j1=Math.min(TH-1,Math.ceil((py+R2-RY0)/TC));
+   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const d=hypot(i*TC-px,RY0+j*TC-py),k=j*TW+i;if(d<dm[k])dm[k]=d}}
+ for(let k=0;k<TW*TH;k++){if(dm[k]>=R2)continue;const x=(k%TW)*TC;if(x>PORTAL.x+1)continue;terr[k]*=smooth((dm[k]-5)/26)}}
 // ground height (0 on the valley floor and everywhere in the north)
 function terrainAt(x,y){if(y<RY0)return 0;const fx=clamp(x/TC,0,TW-1.001),fy=clamp((y-RY0)/TC,0,TH-1.001),i=Math.floor(fx),j=Math.floor(fy),tx=fx-i,ty=fy-j,k=j*TW+i;
   return(terr[k]*(1-tx)+terr[k+1]*tx)*(1-ty)+(terr[k+TW]*(1-tx)+terr[k+TW+1]*tx)*ty}
@@ -355,7 +360,6 @@ rroad('Seestraße',smoothPts([[784,2820],[772,2880],[766,2940],[765,3000],[768,3
 rroad('Ringseestraße',smoothPts([[800,3230],[812,3290],[818,3350],[828,3420],[848,3478],[880,3525],[925,3552],[985,3566],[1050,3572],[1110,3570],[1170,3560],[1222,3542],[1272,3520]],4),RC);
 // Rottach-Egern and the Weissach valley up to Kreuth; the road to the Wallbergbahn
 rroad('Kreuther Straße',smoothPts([[1272,3520],[1330,3556],[1400,3606],[1460,3662],[1512,3722],[1546,3772],[1566,3800]],4),RC);
-rroad('Südliche Hauptstraße',[[1272,3520],[1282,3560],[1290,3600]],RT);
 rroad('Wallbergstraße',smoothPts([[1110,3570],[1106,3600],[1104,3628]],3),RS);
 // Gmund: the station road, the old road up to the farms at Moosrain
 rroad('Bahnhofweg',[[1052,2556],[1090,2552],[1118,2550]],RS);
@@ -367,7 +371,6 @@ rroad('Rosenstraße',[[1284,2965],[1362,2960]],RS);
 // Bad Wiessee: Adrian-Stoop-Straße above the Seestraße, cross streets down to the lake road
 rroad('Adrian-Stoop-Straße',smoothPts([[772,2880],[730,2900],[700,2950],[694,3010],[700,3080],[724,3140],[776,3120]],4),RS);
 rroad('Lindenplatz',[[765,3000],[694,3010]],RS);
-rroad('Söllbachweg',[[694,3010],[655,3015]],RS);
 // Rottach: the lane past the church in Egern down to the lake, a street east of the centre
 rroad('Kirchenweg',smoothPts([[1240,3360],[1225,3400],[1222,3440],[1200,3476],[1178,3490]],4),RS);
 rroad('Fürstenstraße',smoothPts([[1262,3462],[1320,3470],[1366,3500],[1330,3556]],4),RS);
@@ -807,7 +810,7 @@ for(let i=0;i<20000&&packages.length<30;i++){const x=Math.floor(DR(30,1170))+0.5
   if(road||!bld)continue;if(packages.some(p=>hypot(p.x-x,p.y-y)<70))continue;packages.push({i:packages.length,x,y})}
 
 /* ---------- railway into the Hauptbahnhof (from a tunnel in the west; laid out after everything else, so nothing else moves) ---------- */
-const rail=(()=>{const Rr={x0:120,portal:122,buffer:309,cut:{x0:121,x1:170,y0:623,y1:671,depth:5.5},y0:620,y1:672,hall:[208,624,312,672],tracks:[630,642,654,666],platforms:[[214,634,306,638],[214,658,306,662]]};
+const rail=(()=>{const Rr={x0:120,portal:122,buffer:309,cut:{x0:121,x1:170,y0:623,y1:671,depth:5.5},y0:620,y1:672,hall:[208,624,312,672],tracks:[630,642,654,666],platforms:[[214,634,310,638],[214,658,310,662]]};
   const hit=(pts)=>pts.some(q=>q[0]>=Rr.x0-1&&q[0]<=Rr.hall[0]+1&&q[1]>=Rr.y0&&q[1]<=Rr.y1);
   // clear the block between the tunnel and the station (buildings, trees, bins)
   for(let i=buildings.length-1;i>=0;i--){const b=buildings[i];if(!hit(b.pts))continue;fillPoly(b.pts,(k)=>{if(grid[k]===TY.BUILD)grid[k]=TY.GRASS});buildings.splice(i,1)}
@@ -818,9 +821,11 @@ const rail=(()=>{const Rr={x0:120,portal:122,buffer:309,cut:{x0:121,x1:170,y0:62
   for(let i=props.length-1;i>=0;i--){const q=props[i];const ne=nearestEdge(q.x,q.y,16,e=>isOwn(e)&&roads[e.road].country);if(ne&&ne.d<ne.e.w/2+(q.k==='tree'?3.5:1.6))props.splice(i,1)}
   // the hall is open to the west now: the old west wing and hall floor become track bed; the front building (north) and the concourse (east) stay
   fillPoly(rect(Rr.x0,Rr.y0+2,Rr.hall[2],Rr.y1-2),(k)=>{grid[k]=TY.GRASS});
-  for(const y of Rr.tracks)fillPoly(rect(Rr.x0,y-2.2,Rr.hall[2],y+2.2),(k)=>{grid[k]=TY.ROAD});
+  for(const y of Rr.tracks)fillPoly(rect(Rr.x0,y-2.2,Rr.buffer,y+2.2),(k)=>{grid[k]=TY.ROAD});
   for(const pf of Rr.platforms)fillPoly(rect(...pf),(k)=>{grid[k]=TY.PLAZA});
-  fillPoly(rect(Rr.hall[2]-2,Rr.hall[1],Rr.hall[2],Rr.hall[3]),(k)=>{grid[k]=TY.BUILD});   // buffer wall of the concourse
+  // the concourse: open to the Bahnhofplatz, a cross platform behind the buffer stops, passages to Arnulf- and Bayerstraße
+  Rr.concourse=[Rr.buffer+0.8,Rr.hall[1]-2,328,Rr.hall[3]-2];fillPoly(rect(...Rr.concourse),(k)=>{grid[k]=TY.PLAZA});fillPoly(rect(314,604,326,626),(k)=>{grid[k]=TY.PLAZA});fillPoly(rect(314,668,326,678),(k)=>{grid[k]=TY.PLAZA});
+  draw.zones.push({t:'plaza',pts:rect(Rr.buffer+0.8,604,328,678)});
   fillPoly(rect(Rr.x0-2,Rr.y0,Rr.x0+2,Rr.y1),(k)=>{if(!Rr.tracks.some(y=>Math.abs(Math.floor(k/MAP)+0.5-y)<2.4))grid[k]=TY.SOLID});   // tunnel portal (openings for the tracks)
   roofs.push({x0:Rr.hall[0],y0:Rr.hall[1],x1:Rr.hall[2],y1:Rr.hall[3],h:16});
   // west of the station the tracks dip into a cutting and disappear into the tunnel: the cutting is walled off
@@ -870,7 +875,7 @@ const reg=(()=>{const RG={towns:[],piers:[],boathouses:[],hides:[],stations:[],s
    for(let y=RY0;y<MAPH;y++){const j=Math.min(TH-1,Math.round((y+0.5-RY0)/TC));for(let x=0;x<MAP;x++){const i=y*MAP+x;if(!isOpen(grid[i]))continue;const k=j*TW+Math.min(TW-1,Math.round((x+0.5)/TC));if(terr[k]>0.6&&sl[k]>0.95)grid[i]=TY.SOLID}}
    RG.slope=(x,y)=>{const i=clamp(Math.round(x/TC),0,TW-1),j=clamp(Math.round((y-RY0)/TC),0,TH-1);return sl[j*TW+i]}}
   // ---- the BOB railway: out of the Taubenberg tunnel, through Gmund station, along the east shore to the terminus at Tegernsee ----
-  const RAIL=smoothPts([[1832,2410],[1700,2420],[1560,2428],[1420,2436],[1300,2446],[1230,2462],[1180,2482],[1150,2510],[1136,2545],[1142,2590],[1172,2640],[1210,2700],[1245,2765],[1280,2820],[1305,2848],[1318,2860]],3);
+  const RAIL=smoothPts(RAIL_CTRL,3);
   const railCum=cumLen(RAIL);
   fillThick(RAIL,2.3,(i)=>{const g=grid[i];if(g!==TY.ROAD&&g!==TY.BRIDGE&&!waterMask[i])grid[i]=TY.TRACK},true);
   fillThick(RAIL,3.6,(i)=>{if(isOpen(grid[i]))grid[i]=TY.FIELD},true);
@@ -879,7 +884,7 @@ const reg=(()=>{const RG={towns:[],piers:[],boathouses:[],hides:[],stations:[],s
   fillPoly(rect(PORTAL.x,PORTAL.y-30,PORTAL.x+60,PORTAL.y+30),(i)=>{grid[i]=TY.SOLID});
   const sAt=(x,y)=>{let best=1e9,bs=0;for(let i=0;i+1<RAIL.length;i++){const a=RAIL[i],b=RAIL[i+1],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy||1,t=clamp(((x-a[0])*dx+(y-a[1])*dy)/L2,0,1),d=hypot(a[0]+dx*t-x,a[1]+dy*t-y);if(d<best){best=d;bs=railCum[i]+t*Math.sqrt(L2)}}return bs};
   // platforms (on the town side of the track) and the station buildings
-  const platform=(s0,s1,side,name,bld)=>{const pts=[];for(let s=s0;s<=s1;s+=3){const p=pointAt(RAIL,railCum,s);pts.push([p.x-p.ty*side*4.6,p.y+p.tx*side*4.6])}
+  const platform=(s0,s1,side,name,bld)=>{const pts=[];for(let s=s0;s<=s1;s+=3){const p=pointAt(RAIL,railCum,s);pts.push([p.x-p.ty*side*3.6,p.y+p.tx*side*3.6])}
     fillThick(pts,1.6,(i)=>{if(grid[i]!==TY.TRACK&&grid[i]!==TY.ROAD)grid[i]=TY.PLAZA},true);draw.zones.push({t:'plazaLine',pts,w:3.2});
     if(bld){fillPoly(bld,(i)=>{grid[i]=TY.BUILD})}const st={name,s0,s1,side,pts,b:bld};RG.stations.push(st);return st};
   const sG=sAt(1137,2552);platform(sG-26,sG+26,1,'Gmund',null);
@@ -994,9 +999,9 @@ const reg=(()=>{const RG={towns:[],piers:[],boathouses:[],hides:[],stations:[],s
   for(let y=RY0+3;y<MAPH-3;y+=4)for(let x=3;x<MAP-3;x+=4){const jx=x+RR(-1.6,1.6),jy=y+RR(-1.6,1.6);if(!treeOK(jx,jy))continue;
     const t=terrainAt(jx,jy),fn=forestN(jx,jy),tw=townAt(jx,jy);
     if(t>0.5){   // slopes: forest up to about 150 m (the alpine meadows and rock above), thinner where the noise says clearing
-      const top=smooth((t-110)/50);const dens=(fn>0.44?0.3:0.03)*(1-top)*(t>40?0.65:1);if(rngReg()<dens&&!near(jx,jy,2,g=>g===TY.ROAD||g===TY.TRACK))regTree(jx,jy,RR(1.0,1.55),true,rngReg()<0.78);continue}
+      const top=smooth((t-110)/50);const dens=(fn>0.44?0.3:0.03)*(1-top)*(t>40?0.65:1);if(rngReg()<dens&&!near(jx,jy,2,g=>g===TY.ROAD)&&!near(jx,jy,6,g=>g===TY.TRACK))regTree(jx,jy,RR(1.0,1.55),true,rngReg()<0.78);continue}
     if(tw){if(rngReg()<0.03&&!near(jx,jy,3,g=>g===TY.ROAD||g===TY.BUILD||g===TY.TRACK||g===TY.PLAZA))regTree(jx,jy,RR(0.8,1.2),false,rngReg()<0.25);continue}
-    if(fn>0.6&&rngReg()<0.3&&!near(jx,jy,4,g=>g===TY.ROAD||g===TY.TRACK||g===TY.BUILD||g===TY.WATER||g===TY.PLAZA))regTree(jx,jy,RR(1.0,1.45),true,rngReg()<0.6);
+    if(fn>0.6&&rngReg()<0.3&&!near(jx,jy,4,g=>g===TY.ROAD||g===TY.BUILD||g===TY.WATER||g===TY.PLAZA)&&!near(jx,jy,6,g=>g===TY.TRACK))regTree(jx,jy,RR(1.0,1.45),true,rngReg()<0.6);
     else if(rngReg()<0.004&&!near(jx,jy,4,g=>g===TY.ROAD||g===TY.TRACK||g===TY.PLAZA))regTree(jx,jy,RR(0.9,1.3),false,false)}
   // ---- hunting hides at the edges of the woods ----
   for(let i=0;i<4000&&RG.hides.length<14;i++){const x=RR(80,1920),y=RR(2080,3880);if(!treeOK(x,y)||terrainAt(x,y)>2||townAt(x,y))continue;
@@ -1072,11 +1077,17 @@ for(const b of mwBarriers)fillThick(b.pts,0.6,(i,x,y)=>{hgrid[Math.floor(y/HC)*H
 function heightAt(x,y){const i=Math.floor(y/HC)*HW+Math.floor(x/HC);return(x<0||y<0||x>=MAP||y>=MAPH)?0:hgrid[i]}
 // a last check: no tree or street furniture inside a house
 for(let i=props.length-1;i>=0;i--){const q=props[i];if(grid[Math.floor(q.y)*MAP+Math.floor(q.x)]!==TY.BUILD)continue;if(buildings.some(b=>Math.abs(b.cx-q.x)<40&&Math.abs(b.cy-q.y)<40&&pip([q.x,q.y],b.pts)))props.splice(i,1)}
+// raised platforms: people stand on them (Hauptbahnhof and the two stations in the valley)
+for(const e of edges)if(roads[e.road].reg&&(nodes[e.a].edges.length===1||nodes[e.b].edges.length===1))e.cul=true;
+// the road round the lake has the right of way at every junction in the valley
+for(const e of edges)if(['B318','Tegernseer Straße','Hauptstraße','Seestraße Süd','Nördliche Hauptstraße','Wiesseer Straße','Seestraße','Ringseestraße'].includes(roads[e.road].name)&&roads[e.road].reg)e.prio=true;   // valley side streets that end: traffic keeps out
+function platAt(x,y){if(y<RY0){if(rail&&x>=210&&x<=312&&y>=630&&y<=666)for(const r of rail.platforms)if(x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3])return 0.4;return 0}
+  for(const st of reg.stations){const P=st.pts;if(Math.abs(x-P[0][0])>120||Math.abs(y-P[0][1])>120)continue;for(let i=0;i+1<P.length;i++){const a=P[i],b=P[i+1],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy||1,t=clamp(((x-a[0])*dx+(y-a[1])*dy)/L2,0,1);if(hypot(a[0]+dx*t-x,a[1]+dy*t-y)<1.65)return 0.4}}return 0}
 const PCS=8,PGW=Math.ceil(MAP/PCS),PGH=Math.ceil(MAPH/PCS),pgrid=new Array(PGW*PGH);
 props.forEach((p,i)=>{p.i=i;const k=Math.floor(p.y/PCS)*PGW+Math.floor(p.x/PCS);(pgrid[k]||(pgrid[k]=[])).push(p)});
 function propsNear(x,y,r){const out=[];const x0=Math.max(0,Math.floor((x-r)/PCS)),x1=Math.min(PGW-1,Math.floor((x+r)/PCS)),y0=Math.max(0,Math.floor((y-r)/PCS)),y1=Math.min(PGH-1,Math.floor((y+r)/PCS));for(let yy=y0;yy<=y1;yy++)for(let xx=x0;xx<=x1;xx++){const a=pgrid[yy*PGW+xx];if(a)for(const p of a)out.push(p)}return out}
 
-IH.world={MAP,MAPH,RY0,terrainAt,terrainOut,reg,TY,grid,cross,waterMask,airside,at,nodes,edges,roads,buildings,lots,props,propsNear,landmarks,zones,shops,phones,places,pickups,zebras,draw,properties,ramps,packages,crowds,pigeons,xmas,
+IH.world={MAP,MAPH,RY0,platAt,terrainAt,terrainOut,reg,TY,grid,cross,waterMask,airside,at,nodes,edges,roads,buildings,lots,props,propsNear,landmarks,zones,shops,phones,places,pickups,zebras,draw,properties,ramps,packages,crowds,pigeons,xmas,
   riverX,riverHalf,islandHalf,westX,eastX,RB,SG,airport,base,compounds,roofs,roofAt,mwMask,mwBarriers,bridges,bridgeH,bridgeProfile,campus,rail,hill,hillAt,bank,casino,raceDefs,heightAt,hgrid,hOwn,hLM,HC,pointAt,cumLen,nearestEdge,roadPts,ellipse,tents,RING_POLY,MR_POLY,districts,pip};
 IH.util={mulberry32,clamp,hypot,pointAt,cumLen};
 })(window));

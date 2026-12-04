@@ -61,6 +61,7 @@ const WEAP=[
   {id:'gewehr',name:'Gewehr',rate:1.25,dmg:60,spread:0.004,pellets:1,life:0.42},
   {id:'molotow',name:'Molotows',rate:0.9},
   {id:'mg',name:'Bord-MG',rate:0.085,dmg:10,spread:0.035,pellets:1,life:0.5},
+  {id:'jagd',name:'Jagdgewehr',rate:1.5,dmg:90,spread:0.003,pellets:1,life:0.6},
 ];
 let carId=0;
 
@@ -108,7 +109,7 @@ function lightState(n,ang){
 function laneOff(e,lane){return e.oneway?((lane+0.5)*e.w/e.lanes-e.w/2):e.mw?0.9+(lane+0.5)*(e.w/2-1.4)/e.lanes:(lane+0.5)*(e.w/2)/e.lanes}   // Autobahn: keep clear of the concrete wall in the middle
 function lanePt(e,fwd,lane,s){const d=fwd?e.F:e.B;const p=W.pointAt(d.pts,d.cum,s);const o=laneOff(e,lane);return{x:p.x-p.ty*o,y:p.y+p.tx*o,tx:p.tx,ty:p.ty}}
 // right of way: Autobahn > big streets > side streets and slip roads
-const rankOf=e=>e.mw?3:e.ramp?1:(e.lanes>=2||e.w>=10)?2:1;
+const rankOf=e=>e.mw?3:e.ramp?1:(e.lanes>=2||e.w>=10||e.prio)?2:1;
 function pushLane(c,e,fwd,lane,s0,s1){
   const r=rankOf(e);
   for(let s=s0;s<s1;s+=3.2){const p=lanePt(e,fwd,lane,s);c.q.push({x:p.x,y:p.y,r})}
@@ -128,6 +129,7 @@ function appendNext(c){
   let opts=n.edges.map(i=>edges[i]).filter(e=>allowedFrom(e,n.id)&&(e!==tl.e||n.deg===1));
   if(!opts.length)opts=n.edges.map(i=>edges[i]).filter(e=>allowedFrom(e,n.id));
   if(!opts.length)return false;
+  if(c.driver==='ai'){const k=opts.filter(o=>!o.cul||o===tl.e);if(k.length)opts=k}
   let e=null;
   if(c.route&&c.route.length>1){const nx=c.route[1];e=opts.find(o=>(o.a===n.id?o.b:o.a)===nx)||null;if(e)c.route.shift();else c.route=null}
   const inAng=Math.atan2(tl.fwd?tl.e.pts[tl.e.pts.length-1][1]-tl.e.pts[tl.e.pts.length-2][1]:tl.e.pts[0][1]-tl.e.pts[1][1],tl.fwd?tl.e.pts[tl.e.pts.length-1][0]-tl.e.pts[tl.e.pts.length-2][0]:tl.e.pts[0][0]-tl.e.pts[1][0]);
@@ -384,7 +386,7 @@ function spawnTraffic(cop,cx,cy,rmin,rmax){
   const f=focus();cx=cx??f.x;cy=cy??f.y;rmin=rmin||130;rmax=rmax||260;
   for(let tries=0;tries<16;tries++){
     const a=rand(0,Math.PI*2),d=rand(rmin,rmax);const ne=W.nearestEdge(cx+Math.cos(a)*d,cy+Math.sin(a)*d,40);if(!ne)continue;
-    const e=ne.e;if(e.bridge&&Math.random()<0.5)continue;
+    const e=ne.e;if(e.bridge&&Math.random()<0.5)continue;if(e.cul&&!cop)continue;
     const fwd=e.oneway?true:Math.random()<0.5;let s=fwd?ne.s:e.len-ne.s;
     const sEnd=e.len-(fwd?e.clearB:e.clearA),sStart=fwd?e.clearA:e.clearB;if(s<sStart+2||s>sEnd-6)continue;
     const lane=e.lanes>1?(e.mw?(Math.random()<0.75?e.lanes-1:0):Math.floor(Math.random()*e.lanes)):0;const p=lanePt(e,fwd,lane,s);
@@ -648,7 +650,7 @@ function remoteShot(m,att){
   const Wp=WEAP[m.w];if(!Wp||!Wp.pellets)return;const sr=IH.util.mulberry32(m.r|0);
   for(let i=0;i<Wp.pellets;i++){const aa=m.a+(sr()*2-1)*Wp.spread;const vz0=(m.vz||0)+(sr()*2-1)*Wp.spread*120,el=Math.atan2(vz0,260),hs=260*Math.cos(el);const b={x:m.x+Math.cos(aa)*0.9,y:m.y+Math.sin(aa)*0.9,z:m.z===undefined?1.2:m.z,vz:260*Math.sin(el),vx:Math.cos(aa)*hs,vy:Math.sin(aa)*hs,life:Wp.life||(m.w===2?0.12:0.35),owner:'remote',dmg:Wp.dmg,src:null,att};bullets.push(b)}
   addPart({k:'flash',x:m.x+Math.cos(m.a)*0.9,y:m.y+Math.sin(m.a)*0.9,z:m.z===undefined?1.2:m.z,vx:0,vy:0,vz:0,life:0.05,max:0.05,size:0.9});
-  sfx(m.w===3||m.w===8?'mp':m.w===2?'schrot':m.w===6?'gewehr':'shot',0.8,m.x,m.y);
+  sfx(m.w===3||m.w===8?'mp':m.w===2?'schrot':m.w===6||m.w===9?'gewehr':'shot',0.8,m.x,m.y);
   for(const p of peds)if(p.kind==='civ'&&(p.state==='walk'||p.state==='idle')&&hypot(p.x-m.x,p.y-m.y)<30){p.state='flee';p.fleeT=rand(4,7);p.fx=m.x;p.fy=m.y}
 }
 function remoteGrenade(m,att){grenades.push({x:m.x,y:m.y,z:1.6,vx:m.vx,vy:m.vy,vz:5,t:1.7,att,molotov:!!m.molotov});sfx('throw',0.6,m.x,m.y)}
@@ -918,11 +920,11 @@ function updatePlayer(dt){
       emit('net','gren',{x:gr.x,y:gr.y,vx:gr.vx,vy:gr.vy,m:molotov?1:0});
       if(player.ammo[w]===0)nextWeapon()}
     else if(player.ammo[w]>0){
-      player.fireCD=Wp.rate;player.ammo[w]--;const z0=player.ride&&rideCar()?(rideCar().z||0)+1.3:1.2;let a=autoAim(player.x,player.y,player.a,w===6?95:z0>4?60:32,z0);player.a=a;const vz0=aimVz;
+      player.fireCD=Wp.rate;player.ammo[w]--;const z0=player.ride&&rideCar()?(rideCar().z||0)+1.3:1.2;let a=autoAim(player.x,player.y,player.a,w===6||w===9?95:z0>4?60:32,z0);player.a=a;const vz0=aimVz;
       const seed=(Math.random()*1e9)|0,sr=IH.util.mulberry32(seed);
       for(let i=0;i<Wp.pellets;i++){const aa=a+(sr()*2-1)*Wp.spread;fireBullet(player.x+Math.cos(aa)*0.9,player.y+Math.sin(aa)*0.9,aa,'player',Wp.dmg,player,Wp.life||(w===2?0.12:0.35),z0,vz0+(sr()*2-1)*Wp.spread*120)}
       emit('net','shot',{x:player.x,y:player.y,a,w,r:seed,z:+z0.toFixed(1),vz:+vz0.toFixed(1)});
-      sfx(w===3?'mp':w===2?'schrot':w===6?'gewehr':'shot');
+      sfx(w===3?'mp':w===2?'schrot':w===6||w===9?'gewehr':'shot');
       for(const p of peds)if(p.kind==='civ'&&(p.state==='walk'||p.state==='idle')&&hypot(p.x-player.x,p.y-player.y)<30){p.state='flee';p.fleeT=rand(4,7);p.fx=player.x;p.fy=player.y}
       if(player.ammo[w]===0){nextWeapon();emit('toast','Keine Munition mehr')}
     }
@@ -1894,7 +1896,8 @@ function update(dt){
     else if((c.dead||(!c.parked&&!c.driver))&&d>420)cars.splice(i,1);
   }
   let traffic=0;for(const c of activeCars)if(c.driver==='ai'&&!c.cop)traffic++;
-  if(traffic<26&&Math.random()<0.3)spawnTraffic(false);
+  const tCap=W.RY0&&f.y>W.RY0+300?9:f.y>1350?14:26;   // the countryside and the villages at the lake: much lighter traffic than the city
+  if(traffic<tCap&&Math.random()<0.3)spawnTraffic(false);
   let patrols=0;for(const c of activeCars)if(c.cop&&c.driver==='ai')patrols++;
   if(patrols<2&&stars()===0&&Math.random()<0.01)spawnTraffic(true);
   let civs=0;
