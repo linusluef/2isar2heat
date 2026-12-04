@@ -670,7 +670,7 @@ const campus={buildings:[],eso:{x:1565,y:960,r:13},ei:{x:1650,y:985,r:8}};
        const gap=inBridge(x,y,2)?false:splitHere||(side?near(x,y,e.w/2+3)||nodeNear(x,y,10):nodeNear(p.x,p.y,13)||e.bridge&&false);
        if(gap){flush();continue}if(!cur)cur={kind:side?'rail':'wall',pts:[]};cur.pts.push([x,y])}flush()}}
    // no barrier may cross the pavement of a slip road or a road that joins (they used to poke into a few merges)
-   {const cut=[];for(const b of mwBarriers){let cur=[];for(const p of b.pts){const ne=nearestEdge(p[0],p[1],14,q=>!q.mw);if(ne&&ne.d<ne.e.w/2+0.9){if(cur.length>1)cut.push({kind:b.kind,pts:cur});cur=[]}else cur.push(p)}if(cur.length>1)cut.push({kind:b.kind,pts:cur})}mwBarriers.length=0;for(const b of cut)mwBarriers.push(b)}
+   {const cut=[];for(const b of mwBarriers){let cur=[];for(const p of b.pts){const ne=inBridge(p[0],p[1])?null:nearestEdge(p[0],p[1],14,q=>!q.mw);if(ne&&ne.d<ne.e.w/2+0.9){if(cur.length>1)cut.push({kind:b.kind,pts:cur});cur=[]}else cur.push(p)}if(cur.length>1)cut.push({kind:b.kind,pts:cur})}mwBarriers.length=0;for(const b of cut)mwBarriers.push(b)}
    for(const b of mwBarriers)fillThick(b.pts,b.kind==='rail'?0.6:0.65,(i,x,y)=>{if(inBridge(x,y))return;   // under a bridge the barriers are only drawn: the cars up on the bridge cross there (the game keeps the two levels apart)
 if(!waterMask[i]||grid[i]===TY.BRIDGE)grid[i]=TY.SOLID},false)}
   // the field south of Garching makes room for the research campus

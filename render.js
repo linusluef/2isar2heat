@@ -280,22 +280,26 @@ function drawGround(g,x0,y0,size,k,detail){
   g.fillStyle=C.base;g.beginPath();for(const b of W.buildings){if(!hit(b.bb,x0,y0,x1,y1))continue;polyPath(g,b.pts);g.closePath()}g.fill();
   g.lineCap='round';g.lineJoin='round';
   const vis=W.edges.filter(e=>hit(e.bb,x0,y0,x1,y1));
-  for(const e of vis){g.strokeStyle=e.bridge?'#b3aea4':P('walk',C.walk);g.lineWidth=e.w+2*e.walk;g.beginPath();polyPath(g,e.pts);g.stroke()}
+  // a road that crosses the Autobahn on a bridge is up in the air from where its ramp starts: leave the ground under it unpainted
+  const BR=(W.bridges||[]).filter(B=>B.x>x0-80&&B.x<x1+80&&B.y>y0-80&&B.y<y1+80);
+  const bridgeClip=()=>{g.beginPath();g.rect(x0-5,y0-5,size+10,size+10);for(const B of BR){const L=B.uw+3+B.ramp-2,H=B.ow+B.owalk+1.2;const c=[[-H,-L],[H,-L],[H,L],[-H,L]].map(([a,b])=>[B.x+B.ux*a+B.ox*b,B.y+B.uy*a+B.oy*b]);g.moveTo(c[0][0],c[0][1]);for(let k=1;k<4;k++)g.lineTo(c[k][0],c[k][1]);g.closePath()}g.clip('evenodd')};
+  const overE=e=>BR.length&&BR.some(B=>B.name===e.name);
+  const strokeE=(e,fn)=>{if(overE(e)){g.save();bridgeClip();fn();g.restore()}else fn()};
+  for(const e of vis)strokeE(e,()=>{g.strokeStyle=e.bridge?'#b3aea4':P('walk',C.walk);g.lineWidth=e.w+2*e.walk;g.beginPath();polyPath(g,e.pts);g.stroke()});
   g.fillStyle=P('walk',C.walk);for(const n of W.nodes)if((n.turnCircle!==undefined?n.turnCircle:n.circle)&&n.x>x0-14&&n.x<x1+14&&n.y>y0-14&&n.y<y1+14){g.beginPath();g.arc(n.x,n.y,12.5,0,7);g.fill()}
-  for(const e of vis){g.strokeStyle=C.curb;g.lineWidth=e.w+0.6;g.beginPath();polyPath(g,e.pts);g.stroke()}
-  for(const e of vis){g.strokeStyle=e.bridge?P('bridge',C.bridge):P('asphalt',C.road);g.lineWidth=e.w;g.beginPath();polyPath(g,e.pts);g.stroke()}
+  for(const e of vis)strokeE(e,()=>{g.strokeStyle=C.curb;g.lineWidth=e.w+0.6;g.beginPath();polyPath(g,e.pts);g.stroke()});
+  for(const e of vis)strokeE(e,()=>{g.strokeStyle=e.bridge?P('bridge',C.bridge):P('asphalt',C.road);g.lineWidth=e.w;g.beginPath();polyPath(g,e.pts);g.stroke()});
   g.fillStyle=P('asphalt',C.road);for(const n of W.nodes)if((n.turnCircle!==undefined?n.turnCircle:n.circle)&&n.x>x0-14&&n.x<x1+14&&n.y>y0-14&&n.y<y1+14){g.beginPath();g.arc(n.x,n.y,9,0,7);g.fill()}
   for(const rb of[W.RB,W.SG])if(rb){if(rb.x>x0-30&&rb.x<x1+30&&rb.y>y0-30&&rb.y<y1+30){g.fillStyle=C.curb;g.beginPath();g.arc(rb.x,rb.y,rb.r-3.7,0,7);g.fill();g.fillStyle=P('park',C.park);g.beginPath();g.arc(rb.x,rb.y,rb.r-4.4,0,7);g.fill();g.fillStyle=P('plaza',C.plaza);g.beginPath();g.arc(rb.x,rb.y,rb===W.SG?16:6,0,7);g.fill()}}
-  for(const B of W.bridges||[]){if(B.x<x0-60||B.x>x1+60||B.y<y0-60||B.y>y1+60)continue;g.save();g.translate(B.x,B.y);g.transform(B.ux,B.uy,B.ox,B.oy,0,0);const L=B.ow+B.owalk+3,hw=B.uw;
-    g.fillStyle=P('asphalt',C.road);g.fillRect(-L,-hw,2*L,2*hw);g.fillStyle='#f2efe6';for(const o of[-hw+0.5,hw-0.8])g.fillRect(-L,o,2*L,0.3);for(const o of[-hw/2,hw/2])for(let a=-L;a<L;a+=9)g.fillRect(a,o-0.12,4.5,0.24);g.restore()}
+  // (the roads that cross the Autobahn on a bridge are not painted on the ground under it: see bridgeClip)
   drawAirfield(g,x0,y0,x1,y1,detail);drawBaseField(g,x0,y0,x1,y1,detail);
   if(!detail)return;
   const r=rnd((x0*3+y0*5)|0);
   // gutters along the kerbs
   g.lineCap='butt';g.strokeStyle='rgba(15,16,18,.22)';g.lineWidth=0.45;
-  for(const e of vis){if(e.bridge)continue;for(const o of[-(e.w/2-0.25),e.w/2-0.25]){g.beginPath();polyPath(g,offsetLine(e.pts,o));g.stroke()}}
+  for(const e of vis){if(e.bridge)continue;strokeE(e,()=>{for(const o of[-(e.w/2-0.25),e.w/2-0.25]){g.beginPath();polyPath(g,offsetLine(e.pts,o));g.stroke()}})}
   // asphalt patches, tyre wear and cracks
-  for(const e of vis){if(e.len<20)continue;for(let i=0;i<e.len/22;i++){const p=W.pointAt(e.pts,e.cum,r()*e.len);if(p.x<x0-5||p.x>x1+5||p.y<y0-5||p.y>y1+5)continue;
+  for(const e of vis){if(e.len<20||overE(e))continue;for(let i=0;i<e.len/22;i++){const p=W.pointAt(e.pts,e.cum,r()*e.len);if(p.x<x0-5||p.x>x1+5||p.y<y0-5||p.y>y1+5)continue;
       const t=r();if(t<0.5){g.fillStyle=r()<0.5?'rgba(30,32,36,.35)':'rgba(95,98,104,.3)';g.save();g.translate(p.x+(r()-0.5)*e.w*0.6,p.y+(r()-0.5)*e.w*0.6);g.rotate(Math.atan2(p.ty,p.tx));g.fillRect(-1-r()*2,-0.5-r(),2+r()*4,1+r()*2);g.restore()}
       else if(t<0.85){g.strokeStyle='rgba(20,21,24,.45)';g.lineWidth=0.06;g.beginPath();let x=p.x+(r()-0.5)*e.w*0.7,y=p.y+(r()-0.5)*e.w*0.7;g.moveTo(x,y);for(let k=0;k<4;k++){x+=(r()-0.5)*1.6;y+=(r()-0.5)*1.6;g.lineTo(x,y)}g.stroke()}
       else{const o=(r()<0.5?-1:1)*e.w/4;const x=p.x-p.ty*o,y=p.y+p.tx*o;g.fillStyle='#34363a';g.beginPath();g.arc(x,y,0.34,0,7);g.fill();g.strokeStyle='#5c5f64';g.lineWidth=0.05;g.beginPath();g.arc(x,y,0.26,0,7);g.stroke()}}
@@ -305,8 +309,8 @@ function drawGround(g,x0,y0,size,k,detail){
   g.strokeStyle=C.mark;g.globalAlpha=0.92;
   for(const e of vis){
     if(e.oneway)continue;const s0=e.clearA+0.6,s1=e.len-e.clearB-0.6;if(s1-s0<3)continue;const line=subLine(e,s0,s1);
-    if(e.lanes===1){g.lineWidth=0.14;g.setLineDash([3,5]);g.beginPath();polyPath(g,line);g.stroke();g.setLineDash([])}
-    else{g.lineWidth=0.13;for(const o of[-0.16,0.16]){g.beginPath();polyPath(g,offsetLine(line,o));g.stroke()}g.setLineDash([3,6]);for(const o of[-e.w/4,e.w/4]){g.beginPath();polyPath(g,offsetLine(line,o));g.stroke()}g.setLineDash([])}
+    strokeE(e,()=>{if(e.lanes===1){g.lineWidth=0.14;g.setLineDash([3,5]);g.beginPath();polyPath(g,line);g.stroke();g.setLineDash([])}
+    else{g.lineWidth=0.13;for(const o of[-0.16,0.16]){g.beginPath();polyPath(g,offsetLine(line,o));g.stroke()}g.setLineDash([3,6]);for(const o of[-e.w/4,e.w/4]){g.beginPath();polyPath(g,offsetLine(line,o));g.stroke()}g.setLineDash([])}})
   }
   g.fillStyle=C.mark;
   for(const z of W.zebras){if(z.x<x0-10||z.x>x1+10||z.y<y0-10||z.y>y1+10)continue;g.save();g.translate(z.x,z.y);g.rotate(Math.atan2(z.ty,z.tx));for(let q=-z.w/2+0.55;q<=z.w/2-0.4;q+=1.0)g.fillRect(-1.3,q-0.25,2.6,0.5);g.restore()}
@@ -337,9 +341,9 @@ function updateChunks(force){
   const i0=Math.floor((ax-190)/CHUNK),i1=Math.floor((ax+190)/CHUNK),j0=Math.floor((ay-190)/CHUNK),j1=Math.floor((ay+190)/CHUNK);
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){if(i<0||j<0||i*CHUNK>=W.MAP||j*CHUNK>=MAPH)continue;const cx=(i+0.5)*CHUNK,cy=(j+0.5)*CHUNK;const d=hypot(cx-ax,cy-ay);if(d<205)need.push({i,j,d})}
   need.sort((a,b)=>a.d-b.d);
-  let k=0,budget=force?99:Q.budget;
+  let k=0,budget=force?99:Q.budget;kerbBudget=1;
   for(const n of need){if(k>=chunkMeshes.length)break;const key=n.i*100+n.j;const m=chunkMeshes[k];
-    if(m.userData.key!==key){if(!chunkTex.has(key)){if(budget<=0)continue;budget--}m.material.map=chunkTexture(n.i,n.j);m.material.needsUpdate=true;m.position.set((n.i+0.5)*CHUNK,0.03,(n.j+0.5)*CHUNK);m.userData.key=key;dispChunk(m,n.i,n.j);if(n.d<150)kerbFor(m,n.i,n.j);else if(m.userData.kerb)m.userData.kerb.visible=false}
+    if(m.userData.key!==key){if(!chunkTex.has(key)){if(budget<=0)continue;budget--;kerbBudget=0}m.material.map=chunkTexture(n.i,n.j);m.material.needsUpdate=true;m.position.set((n.i+0.5)*CHUNK,0.03,(n.j+0.5)*CHUNK);m.userData.key=key;dispChunk(m,n.i,n.j);if(n.d<150)kerbFor(m,n.i,n.j);else if(m.userData.kerb)m.userData.kerb.visible=false}
     else if(n.d<150&&m.userData.kerb&&!m.userData.kerb.visible)kerbFor(m,n.i,n.j);
     else if(n.d<150&&!m.userData.kerb)kerbFor(m,n.i,n.j);
     m.visible=true;k++}
@@ -362,10 +366,11 @@ function kerbGeo(i,j){const key=i*100+j;let g=kerbGeoCache.get(key);if(g){kerbGe
         prev=cur;if(st>=s1)break}}}
   g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();
   if(kerbGeoCache.size>40){const k=kerbGeoCache.keys().next().value;kerbGeoCache.get(k).dispose();kerbGeoCache.delete(k)}kerbGeoCache.set(key,g);return g}
-function kerbFor(m,i,j){if(!kerbMat)kerbMat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});let k=m.userData.kerb;if(!k){k=new THREE.Mesh(new THREE.BufferGeometry(),kerbMat);k.receiveShadow=true;k.renderOrder=2;scene.add(k);m.userData.kerb=k}
-  k.geometry=kerbGeo(i,j);k.visible=true}
+let kerbBudget=1;   // at most one new set of kerbs is built per frame (and none in a frame that already painted a ground texture)
+function kerbFor(m,i,j){if(!kerbMat)kerbMat=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});let k=m.userData.kerb;if(!k){k=new THREE.Mesh(new THREE.BufferGeometry(),kerbMat);k.receiveShadow=true;k.renderOrder=2;k.visible=false;scene.add(k);m.userData.kerb=k}
+  const key=i*100+j;if(!kerbGeoCache.has(key)){if(kerbBudget<=0){k.visible=false;return}kerbBudget--}k.geometry=kerbGeo(i,j);k.visible=true}
 // ground cover close to the camera: tufts of grass blades, clover, the odd meadow flower, on lawns, parks and meadows (deterministic per 8 m cell)
-const GC={cell:8,R:46,tufts:null,flow:null,lastX:1e9,lastY:1e9};
+const GC={cell:8,R:42,tufts:null,flow:null,lastX:1e9,lastY:1e9};
 function gcInit(){const N=Math.round(4200*(Q.trees<1?0.5:1)),NF=Math.round(700*(Q.trees<1?0.5:1));
   const blades=[],col=[];const r=rnd(5);
   for(let b=0;b<7;b++){const a=r()*6.28,lean=0.12+r()*0.25,h=0.16+r()*0.2,w=0.022+r()*0.016,ox=Math.cos(a)*0.06*r(),oz=Math.sin(a)*0.06*r(),tx=ox+Math.cos(a)*lean*h,tz=oz+Math.sin(a)*lean*h,px=-Math.sin(a)*w,pz=Math.cos(a)*w;
@@ -373,25 +378,32 @@ function gcInit(){const N=Math.round(4200*(Q.trees<1?0.5:1)),NF=Math.round(700*(
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(blades,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();
   // blades are lit like the ground below them (normals up), so they do not flash dark when seen edge-on
   {const nn=g.attributes.normal;for(let i=0;i<nn.count;i++)nn.setXYZ(i,0,1,0)}
-  const m=new THREE.MeshLambertMaterial({vertexColors:true});GC.tufts=new THREE.InstancedMesh(g,m,N);GC.tufts.count=0;GC.tufts.frustumCulled=false;GC.tufts.receiveShadow=true;scene.add(GC.tufts);
+  const m=new THREE.MeshLambertMaterial({vertexColors:true});GC.tufts=new THREE.InstancedMesh(g,m,N);GC.tufts.setColorAt(0,new THREE.Color(1,1,1));GC.tufts.count=0;GC.tufts.frustumCulled=false;GC.tufts.receiveShadow=true;scene.add(GC.tufts);
   // a flower: a thin stem and a small head
-  const fg=mergeGeos([{g:new THREE.CylinderGeometry(0.006,0.008,0.26,4),color:'#4f7a33',m:tm(0,0.13,0)},{g:new THREE.SphereGeometry(0.03,6,4),color:'#ffffff',m:tm(0,0.27,0,0,1,0.45,1)},{g:new THREE.SphereGeometry(0.012,5,3),color:'#e9c23a',m:tm(0,0.285,0)}]);
-  GC.flow=new THREE.InstancedMesh(fg,new THREE.MeshLambertMaterial({vertexColors:true}),NF);GC.flow.count=0;GC.flow.frustumCulled=false;scene.add(GC.flow)}
+  const fg=mergeGeos([{g:new THREE.CylinderGeometry(0.006,0.008,0.26,4),color:'#4f7a33',m:tm(0,0.13,0)},{g:new THREE.SphereGeometry(0.03,5,3),color:'#ffffff',m:tm(0,0.27,0,0,1,0.45,1)},{g:new THREE.SphereGeometry(0.012,4,2),color:'#e9c23a',m:tm(0,0.285,0)}]);
+  GC.flow=new THREE.InstancedMesh(fg,new THREE.MeshLambertMaterial({vertexColors:true}),NF);GC.flow.setColorAt(0,new THREE.Color(1,1,1));GC.flow.count=0;GC.flow.frustumCulled=false;scene.add(GC.flow)}
+// each 8 m cell is worked out once (cached), then the visible cells are just copied into the instance buffers: cheap while you move
+const gcCache=new Map();
+function gcCell(i,j){const key=i*4096+j;let c=gcCache.get(key);if(c)return c;
+  const C0=GC.cell,T=W.TY,r=rnd((i*7919+j*104729)|0),M=new THREE.Matrix4(),q=new THREE.Quaternion(),v=new THREE.Vector3(),sc=new THREE.Vector3(),col=new THREE.Color(),up=new THREE.Vector3(0,1,0);
+  const tm2=[],tc=[],fm=[],fc=[];
+  for(let k=0;k<(Q.trees<1?9:16);k++){const x=(i+r())*C0,y=(j+r())*C0,t=W.at(x,y);if(t!==T.GRASS&&t!==T.PARK)continue;if(W.reg&&W.reg.forestAt&&y>RY0&&W.reg.forestAt(x,y)>0.75&&r()<0.5)continue;
+    const s=0.7+r()*0.8;q.setFromAxisAngle(up,r()*6.28);v.set(x,W.hillAt(x,y)+0.02,y);sc.set(s,s,s);M.compose(v,q,sc);tm2.push(...M.elements);
+    const dry=r()<0.12?0.35:0,lv=0.85+r()*0.3;tc.push(lv*(1+dry*1.1),lv*(1+dry*0.25),lv*(1-dry*0.3))}
+  const fl=(W.at((i+0.5)*C0,(j+0.5)*C0)===T.PARK||(j+0.5)*C0>RY0)?4:1.2;
+  for(let k=0;k<fl;k++){const x=(i+r())*C0,y=(j+r())*C0,t=W.at(x,y);if(t!==T.GRASS&&t!==T.PARK)continue;const cl=r();col.set(cl<0.45?'#ffffff':cl<0.7?'#ffe14d':cl<0.85?'#b58be0':'#ff8fb0');
+    for(let m2=0;m2<3;m2++){const xx=x+(r()-0.5)*1.4,yy=y+(r()-0.5)*1.4;if(W.at(xx,yy)!==t)continue;const s=0.7+r()*0.6;v.set(xx,W.hillAt(xx,yy),yy);q.setFromAxisAngle(up,r()*6.28);sc.set(s,s,s);M.compose(v,q,sc);fm.push(...M.elements);fc.push(col.r,col.g,col.b)}}
+  c={tm:new Float32Array(tm2),tc:new Float32Array(tc),fm:new Float32Array(fm),fc:new Float32Array(fc)};
+  if(gcCache.size>900)gcCache.delete(gcCache.keys().next().value);gcCache.set(key,c);return c}
 function gcUpdate(){if(!Q.trees)return;if(!GC.tufts)gcInit();const f=camFocus();
   if(camAlt>30){GC.tufts.visible=GC.flow.visible=false;return}GC.tufts.visible=GC.flow.visible=true;
-  if(Math.abs(f.x-GC.lastX)<3&&Math.abs(f.y-GC.lastY)<3)return;GC.lastX=f.x;GC.lastY=f.y;
-  const C0=GC.cell,R0=GC.R,M=new THREE.Matrix4(),q=new THREE.Quaternion(),v=new THREE.Vector3(),sc=new THREE.Vector3(),col=new THREE.Color(),up=new THREE.Vector3(0,1,0);let n=0,nf=0;
-  const NT=GC.tufts.instanceMatrix.count,NF=GC.flow.instanceMatrix.count,T=W.TY;
-  const i0=Math.floor((f.x-R0)/C0),i1=Math.floor((f.x+R0)/C0),j0=Math.floor((f.y-R0)/C0),j1=Math.floor((f.y+R0)/C0);
-  const cells=[];for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){const cx=(i+0.5)*C0,cy=(j+0.5)*C0,d=hypot(cx-f.x,cy-f.y);if(d<R0)cells.push([i,j,d])}cells.sort((a,b)=>a[2]-b[2]);
-  for(const[i,j,d]of cells){const r=rnd((i*7919+j*104729)|0),dens=d<20?1:d<32?0.6:0.35;
-    for(let k=0;k<30*dens&&n<NT;k++){const x=(i+r())*C0,y=(j+r())*C0,t=W.at(x,y);if(t!==T.GRASS&&t!==T.PARK&&t!==T.FIELD)continue;if(W.reg&&W.reg.forestAt&&y>RY0&&W.reg.forestAt(x,y)>0.75&&r()<0.5)continue;
-      const h=W.hillAt(x,y)+0.02,s=0.7+r()*0.8;q.setFromAxisAngle(up,r()*6.28);v.set(x,h,y);sc.set(s,s*(t===T.FIELD?1.5:1),s);M.compose(v,q,sc);GC.tufts.setMatrixAt(n,M);
-      const dry=t===T.FIELD?0.6:r()<0.12?0.35:0,lv=0.85+r()*0.3;col.setRGB(lv*(1+dry*1.1),lv*(1+dry*0.25),lv*(1-dry*0.3));GC.tufts.setColorAt(n,col);n++}
-    const fl=(W.at((i+0.5)*C0,(j+0.5)*C0)===T.PARK||(j+0.5)*C0>RY0)?5:1.5;
-    for(let k=0;k<fl*dens&&nf<NF;k++){const x=(i+r())*C0,y=(j+r())*C0,t=W.at(x,y);if(t!==T.GRASS&&t!==T.PARK)continue;const cl=r();
-      for(let m2=0;m2<3&&nf<NF;m2++){const xx=x+(r()-0.5)*1.4,yy=y+(r()-0.5)*1.4;const s=0.7+r()*0.6;v.set(xx,W.hillAt(xx,yy),yy);q.setFromAxisAngle(up,r()*6.28);sc.set(s,s,s);M.compose(v,q,sc);GC.flow.setMatrixAt(nf,M);
-        col.set(cl<0.45?'#ffffff':cl<0.7?'#ffe14d':cl<0.85?'#b58be0':'#ff8fb0');GC.flow.setColorAt(nf,col);nf++}}}
+  const C0=GC.cell,ci=Math.floor(f.x/C0),cj=Math.floor(f.y/C0);if(ci===GC.lastX&&cj===GC.lastY)return;GC.lastX=ci;GC.lastY=cj;
+  const R=Math.ceil(GC.R/C0),TM=GC.tufts.instanceMatrix.array,TC=GC.tufts.instanceColor?GC.tufts.instanceColor.array:null,FM=GC.flow.instanceMatrix.array,FC=GC.flow.instanceColor?GC.flow.instanceColor.array:null;
+  const NT=GC.tufts.instanceMatrix.count,NF=GC.flow.instanceMatrix.count;let n=0,nf=0;let newCells=0;
+  for(let dj=-R;dj<=R;dj++)for(let di=-R;di<=R;di++){if(di*di+dj*dj>R*R+1)continue;const key=(ci+di)*4096+(cj+dj);if(!gcCache.has(key)){if(newCells>=24)continue;newCells++}const c=gcCell(ci+di,cj+dj);
+    const kt=Math.min(c.tm.length/16,NT-n);if(kt>0){TM.set(c.tm.subarray(0,kt*16),n*16);if(TC)TC.set(c.tc.subarray(0,kt*3),n*3);n+=kt}
+    const kf=Math.min(c.fm.length/16,NF-nf);if(kf>0){FM.set(c.fm.subarray(0,kf*16),nf*16);if(FC)FC.set(c.fc.subarray(0,kf*3),nf*3);nf+=kf}}
+  if(newCells>=24){GC.lastX=GC.lastY=1e9}   // more to work out: carry on next frame
   GC.tufts.count=n;GC.flow.count=nf;GC.tufts.instanceMatrix.needsUpdate=true;GC.flow.instanceMatrix.needsUpdate=true;if(GC.tufts.instanceColor)GC.tufts.instanceColor.needsUpdate=true;if(GC.flow.instanceColor)GC.flow.instanceColor.needsUpdate=true}
 function camFocus(){if(R3.scope&&R3.scope.on&&R3.scope.focus)return R3.scope.focus;return cam.target||{x:600,y:640}}
 /* ---------- the Tegernsee valley: terrain colours, the displaced ground, the mountains beyond the map edge ---------- */

@@ -186,7 +186,8 @@ function cryBuffer(kind,fem,seed,SR){
 // a bank of cries per kind and voice (men / women), rendered a few at a time once the sound is running
 const CRY={},CRY_KINDS=['fear','pain','groan','die','yelp','hey'];let cryQ=null;
 function cryBank(){if(cryQ||!AC)return;cryQ=[];for(let v=0;v<5;v++)for(const k of CRY_KINDS)for(const f of[0,1])cryQ.push([k,f,v*31+(f?7:3)+CRY_KINDS.indexOf(k)*101]);
-  const SR=22050;const step=()=>{for(let n=0;n<3&&cryQ.length;n++){const[k,f,seed]=cryQ.shift();const d=cryBuffer(k,f,seed,SR);const b=AC.createBuffer(1,d.length,SR);b.getChannelData(0).set(d);(CRY[k+f]=CRY[k+f]||[]).push(b)}if(cryQ.length)setTimeout(step,40)};setTimeout(step,200)}
+  // one cry at a time, when the browser is idle (no hitch while you play)
+  const SR=22050;const later=f=>window.requestIdleCallback?requestIdleCallback(f,{timeout:1500}):setTimeout(f,120);const step=()=>{if(cryQ.length){const[k,f,seed]=cryQ.shift();const d=cryBuffer(k,f,seed,SR);const b=AC.createBuffer(1,d.length,SR);b.getChannelData(0).set(d);(CRY[k+f]=CRY[k+f]||[]).push(b)}if(cryQ.length)later(step)};setTimeout(()=>later(step),1500)}
 IH.cry=(...a)=>cry(...a);const cryLast={};
 function cry(kind,x,y,female,delay){if(!AC)return;cryBank();const L=CRY[kind+(female?1:0)];if(!L||!L.length){if(kind!=='hey'&&kind!=='groan')scream(x,y,female,kind==='yelp'?'pain':kind==='groan'?'pain':kind);return}
   const vol=distVol(x,y)*(kind==='groan'?0.42:kind==='hey'?0.5:0.62);if(vol<0.03)return;const t=AC.currentTime+(delay||0);
