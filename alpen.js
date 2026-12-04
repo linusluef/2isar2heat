@@ -76,7 +76,7 @@ A.shopItems=kind=>{if(kind!=='zug')return null;const s=G.shopNear;if(!s)return[]
 /* ================= your boats: moored at the landing stages ================= */
 let boatsSpawned=false;const myBoats=new Map();
 function pierSpot(near,i){let best=null,bd=1e9;for(const p of RG.piers){const d=hypot(p.x-near.x,p.y-near.y);if(d<bd){bd=d;best=p}}if(!best)return null;
-  const c=Math.cos(best.a),s=Math.sin(best.a),side=i%2?1:-1,along=best.len-4-Math.floor(i/2)*7;return{x:best.x+c*along-s*side*3.6,y:best.y+s*along+c*side*3.6,a:best.a}}
+  const c=Math.cos(best.a),s=Math.sin(best.a),side=i%2?1:-1,along=best.len-7.5-Math.floor(i/2)*7;return{x:best.x+c*along-s*side*3.6,y:best.y+s*along+c*side*3.6,a:best.a}}
 function spawnBoat(type,here){const old=myBoats.get(type);if(old&&S.cars.includes(old)&&!old.dead){if(old===P.inCar)return;S.cars.splice(S.cars.indexOf(old),1)}
   const i=ST.boats.indexOf(type),sp=pierSpot(here?(P.inCar||P):{x:1196,y:2972},Math.max(0,i));if(!sp)return;const B=BOATS.find(b=>b.type===type);
   const c=S.makeCar(type,sp.x,sp.y,sp.a,{parked:true,color:B?B.col:'#eeeeee'});c.keep=true;c.mine=true;c.open=true;S.cars.push(c);myBoats.set(type,c)}

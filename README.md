@@ -405,9 +405,10 @@ The map is now twice as long. South of the city lies the Voralpenland, and beyon
     - Across a slope the car drifts downhill.
     - Where the ground drops away faster than the car can follow (a crest, a steep edge), it takes off, falls and lands further down. Landing on a downhill slope is soft; a hard landing on flat ground damages the car.
     - On a gentle slope a stopped car stays put.
+    - Driving straight down a mountain is now smooth. The car used to bounce down in little steps for two reasons. After every landing it started again as if the ground were level, so it took off again at once. And the ground under the wheels was calculated slightly differently from the ground that is drawn (up to 30 cm apart). The car now carries the slope's speed through each landing and stands exactly on the drawn ground. It only leaves the ground where the slope really drops away. The car tilts with the ground: nose down going downhill, nose up going uphill, and leaning sideways across a slope. In the air the nose follows the flight path, without snapping. (Version 48 had a slip that stopped cars from turning and tilting on screen. It is fixed in 49.)
   - **Edge of the city:** the hills now fade out smoothly towards Munich, so there is no step in the ground where the city ends.
   - **Countryside:** meadows, woods, cows on the pastures round the farms, and the Isar coming down from the south-west.
-- **Swimming:** you can walk into the lake (or the Isar) and swim. Near the shore you wade; in deeper water you swim front crawl, slower than walking (sprint swims a bit faster). You cannot shoot, fish or use the scope while swimming. Climb out anywhere on the shore, a beach or a pier.
+- **Swimming:** you can walk into the lake (or the Isar) and swim. Near the shore you wade knee-deep. In deeper water you swim breaststroke with your head above the water: the arms stretch forward, sweep out and pull back, and the legs do a frog kick. When you stop, you tread water upright. Swimming is slower than walking (sprint swims a bit faster). You cannot shoot, fish or use the scope while swimming. Climb out anywhere on the shore, a beach or a pier.
 - **On the lake:** sailing boats are out, and the passenger ship runs a round trip between the landing stages: Gmund, Tegernsee, Rottach-Egern, Abwinkl and Bad Wiessee.
 
 ### Boats
@@ -421,6 +422,7 @@ The map is now twice as long. South of the city lies the Voralpenland, and beyon
   | Mahagoni-Motorboot | $16,000 |
 
 - **Mooring:** your boats wait at the nearest landing stage. "Boot an diesen Steg holen" brings them to the stage at that shop.
+- **Piers (Stege):** you now walk on top of the planks instead of through them, including the wide landing at the end, which used to be water underneath. Your own boats moor a little further along the pier, clear of the landing.
 - **Getting in and out:** walk onto the pier and tap Einsteigen (you can also swim up to a boat and get in). When you get out, you step onto a pier or the shore if one is next to the boat; out on the open lake you jump into the water and swim.
 - **Going under:** if a car drives into the lake or the Isar, or an aircraft comes down in the water, you are no longer "wasted": you get out of the wreck and swim to the shore.
 - **Driving:** gas, brake and steering work like a car. Boats drift through the turns, bob on the waves, heel into the turn and leave a wake. They bump off shores, piers and boathouses. You can also take a sailing boat or the passenger ship.

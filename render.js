@@ -2407,7 +2407,7 @@ function poseCar(c,alive){
     if(base>0.01||W.hillAt(c.x+5,c.y)||W.bridgeH(c.x+6,c.y+6)||W.bridgeH(c.x-6,c.y-6)){const ca=Math.cos(c.a),sa=Math.sin(c.a),hl=c.t.len*0.4,hw=c.t.wid*0.45;
       sp=Math.atan2(gh(c.x+ca*hl,c.y+sa*hl)-gh(c.x-ca*hl,c.y-sa*hl),2*hl);sr=-Math.atan2(gh(c.x-sa*hw,c.y+ca*hw)-gh(c.x+sa*hw,c.y-ca*hw),2*hw)}}
   o.sp=(o.sp||0)+(sp-(o.sp||0))*0.25;o.sr=(o.sr||0)+(sr-(o.sr||0))*0.25;
-  const pitch=c.air?clamp(c.vz*0.035,-0.45,0.4):(c.pitch||0)+o.sp;o.g.rotation.order='YZX';o.g.rotation.set((c.sink?Math.min(0.5,c.sink*0.4):0)+o.sr+(c.t.boat?c.roll||0:0),-c.a,pitch);
+  const ptT=c.air&&!c.t.plane?clamp(Math.atan2(c.vz||0,Math.max(4,hypot(c.vx||0,c.vy||0)))*0.85,-0.95,0.45):(c.pitch||0)+o.sp;o.pt=o.pt===undefined?ptT:o.pt+(ptT-o.pt)*Math.min(1,Math.max(frameDt,1/240)*7);const pitch=c.t.plane?ptT:o.pt;   /* the nose follows the ground, and in the air the flight path, without snapping */o.g.rotation.order='YZX';o.g.rotation.set((c.sink?Math.min(0.5,c.sink*0.4):0)+o.sr+(c.t.boat?c.roll||0:0),-c.a,pitch);
   if(c.t.bike)o.body.rotation.x=clamp((c.av||0)*Math.abs(c.vf||0)*0.05,-0.55,0.55);
   else{const vf=c.vf!==undefined?c.vf:hypot(c.vx||0,c.vy||0),dt=Math.max(frameDt,1/240);const acc=clamp((vf-o.pv)/dt,-20,20);o.pv=vf;
     const pT=clamp(acc*0.0042,-0.055,0.045)*(c.dead?0:1),rT=clamp(-(c.av||0)*vf*0.0034-(c.vl||0)*0.006,-0.075,0.075)*(c.dead?0:1);
@@ -2606,7 +2606,8 @@ const GAIT=(()=>{const K={wh:[[0,22],[0.12,18],[0.3,4],[0.5,-10],[0.6,-12],[0.7,
       tab[i]=0.5*((2*p1[1])+(-p0[1]+p2[1])*u+(2*p0[1]-5*p1[1]+4*p2[1]-p3[1])*u2+(-p0[1]+3*p1[1]-3*p2[1]+p3[1])*u3)}
     out[k]=t=>{const x=t*N,i=Math.floor(x)%N,f=x-Math.floor(x);return tab[i]+(tab[(i+1)%N]-tab[i])*f}}
   return out})();
-function posePed(o,p,isPlayer){posePed0(o,p,isPlayer);const hz=W.hillAt(p.x,p.y)+W.bridgeH(p.x,p.y)+(W.platAt?W.platAt(p.x,p.y):0);if(hz){o.g.position.y+=hz;if(o.pool)o.pool.position.y+=hz}}   // walking up the Monopteros hill
+function posePed(o,p,isPlayer){posePed0(o,p,isPlayer);const hz=W.hillAt(p.x,p.y)+W.bridgeH(p.x,p.y)+(W.platAt?W.platAt(p.x,p.y):0)-(p.swim&&!p.deep&&!p.inCar?0.4:0);   // wading: knee-deep
+if(hz){o.g.position.y+=hz;if(o.pool)o.pool.position.y+=hz}}   // walking up the Monopteros hill
 const wrapA=a=>{a=(a+Math.PI)%(Math.PI*2);if(a<0)a+=Math.PI*2;return a-Math.PI};
 function posePed0(o,p,isPlayer){
   const T=S.G.time,dt=frameDt,idn=typeof p.id==='number'?p.id:0;
@@ -2625,13 +2626,19 @@ function posePed0(o,p,isPlayer){
     if(p.state==='dead'){if(!o.pool){o.pool=new THREE.Mesh(bloodGeo,bloodMat);o.pool.renderOrder=3;scene.add(o.pool)}const k=Math.min(1,(p.deadT||0)/6);o.pool.scale.setScalar(0.35+k*0.9);o.pool.position.set(p.x-Math.cos(p.a)*0.7,0.03,p.y-Math.sin(p.a)*0.7)}
     return}
   if(o.pool){scene.remove(o.pool);o.pool=null}
-  if(p.swim&&p.deep&&!p.inCar){   // swimming: front crawl, only the head and the arms out of the water
-    const sp=p.spdNow||Math.hypot(p.vx||0,p.vy||0),k=sp>0.3?1:0.35,ph=T*(sp>0.3?4.2:1.6);
-    o.g.rotation.set(0,-o.yaw,-1.22*k-0.25*(1-k),'YZX');o.g.position.y=-0.46-(1-k)*0.2+Math.sin(T*2)*0.03;
-    o.a1.rotation.set(0.2,0,(ph%(Math.PI*2)));o.a2.rotation.set(-0.2,0,((ph+Math.PI)%(Math.PI*2)));o.a1.fore.rotation.set(0,0,0.3);o.a2.fore.rotation.set(0,0,0.3);
-    if(k<1){o.a1.rotation.set(0.5,0,0.9+Math.sin(ph)*0.5);o.a2.rotation.set(-0.5,0,0.9+Math.sin(ph+Math.PI)*0.5)}
-    o.l1.rotation.set(0,0,Math.sin(ph*2)*0.3*k);o.l2.rotation.set(0,0,-Math.sin(ph*2)*0.3*k);o.l1.shin.rotation.set(0,0,-0.15);o.l2.shin.rotation.set(0,0,-0.15);
-    o.head.rotation.set(0,0,0.9*k);if(o.gun)o.gun.visible=false;return}
+  if(p.swim&&p.deep&&!p.inCar){   // swimming: breaststroke with the head out of the water; treading water when you stop
+    const sp=p.spdNow||Math.hypot(p.vx||0,p.vy||0),mv=clamp((sp-0.2)/1.2,0,1);o.swimK=(o.swimK||0)+(mv-(o.swimK||0))*Math.min(1,dt*3);const k=o.swimK;
+    o.swimPh=(o.swimPh||0)+dt*(1.6+k*2.6);const ph=o.swimPh,pull=0.5-0.5*Math.cos(ph),kick=Math.pow(0.5-0.5*Math.cos(ph+2.2),1.5);
+    const tilt=0.25+k*1.07;o.g.rotation.set(0,-o.yaw,-tilt,'YZX');
+    const back=k*1.2;o.g.position.x-=Math.cos(o.yaw)*back;o.g.position.z-=Math.sin(o.yaw)*back;
+    o.g.position.y=-1.42+k*1.0+pull*0.06*k+Math.sin(T*1.7)*0.025;
+    // arms: stretched forward, sweep out and back under the chest with bent elbows, then shoot forward again (treading: sculling at the sides)
+    const az=lerp(0.35+Math.sin(ph)*0.15,2.95-1.15*pull,k),ax=lerp(1.0+Math.sin(ph)*0.25,0.15+0.85*pull,k),fz=lerp(0.6,0.2+1.3*pull*pull,k);
+    o.a1.rotation.set(ax,0,az);o.a2.rotation.set(-ax,0,az);o.a1.fore.rotation.set(0,0,fz);o.a2.fore.rotation.set(0,0,fz);
+    // legs: frog kick (knees up and out, then a snap back together); treading: slow cycling
+    const tz=lerp(0.35+Math.sin(ph)*0.3,0.15+1.0*kick,k),sz=lerp(-0.6-Math.sin(ph+1)*0.3,-(0.2+1.7*kick),k),tx=lerp(0.1,0.45*kick,k);
+    o.l1.rotation.set(tx,0,tz);o.l2.rotation.set(-tx,0,lerp(0.35-Math.sin(ph)*0.3,0.15+1.0*kick,k));o.l1.shin.rotation.set(0,0,sz);o.l2.shin.rotation.set(0,0,lerp(-0.6+Math.sin(ph+1)*0.3,-(0.2+1.7*kick),k));
+    o.torso.rotation.set(0,0,0);o.head.rotation.set(0,0,tilt*0.85);if(o.gun)o.gun.visible=false;return}
   const act=p.state==='walk'?p.act:null;
   if(act==='sit'){   // on a park bench: thighs level, shins down, hands in the lap (some read their phone)
     o.g.position.y=-0.37;for(const l of[o.l1,o.l2]){l.rotation.set(0,0,1.5);l.shin.rotation.set(0,0,-1.45)}o.l1.rotation.x=0.06;o.l2.rotation.x=-0.06;o.torso.rotation.z=0.06;
@@ -2971,7 +2978,7 @@ function updateMarkers(dt){
   const wp=IH.waypoint;wpBeacon.visible=!!wp&&G.state==='play';if(wp)wpBeacon.position.set(wp.x,15,wp.y);
   {let hidden=false;if(G.state==='play'&&IH.settings.cam!=='chase'){const dx=camPos.x-src.x,dz=camPos.z-src.y,l=hypot(dx,dz)||1;for(let d=1.5;d<=11;d+=1.5)if(W.at(src.x+dx/l*d,src.y+dz/l*d)===W.TY.BUILD){hidden=true;break}}
    playerMark.visible=hidden;if(hidden)playerMark.position.set(src.x,(P.inCar?P.inCar.t.ht:1.8)+1.6+Math.sin(t*5)*0.15,src.y)}
-  playerRing.visible=G.state==='play'&&!P.inCar&&!P.ride;playerRing.position.set(P.x,0.12+W.hillAt(P.x,P.y),P.y);
+  playerRing.visible=G.state==='play'&&!P.inCar&&!P.ride;playerRing.position.set(P.x,0.12+W.hillAt(P.x,P.y)+(W.platAt?W.platAt(P.x,P.y):0),P.y);
   for(const pm of pkgMeshes){const got=S.G.pkgs&&S.G.pkgs.has(pm.p.i);pm.m.visible=!got;pm.beam.visible=!got&&hypot(pm.p.x-src.x,pm.p.y-src.y)<40;if(!got){pm.m.rotation.y=t*1.2+pm.p.i;pm.m.position.y=0.15+Math.sin(t*2.5+pm.p.i)*0.1}}
   updateHeli(dt,t);updatePigeons(dt,src);
   for(const im of runwayLights)im.visible=ENV.night>0.08||ENV.rain>0.4;

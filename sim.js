@@ -922,7 +922,7 @@ function updatePlayer(dt){
     movePed(player,player.vx*dt,player.vy*dt,false);
     const msp=hypot(player.vx,player.vy);if(mm>0.1)player.a=Math.atan2(my,mx);if(msp>0.3)player.anim+=dt*gaitW(msp);player.spdNow=msp;
     if(player.swim&&!player.toldSwim){player.toldSwim=1;emit('toast','Du schwimmst – raus geht es am Ufer, an einer Treppe oder an einem Steg');sfx('splash',0.6,player.x,player.y)}
-    if(player.swim&&msp>0.5&&Math.random()<0.25)water(player.x-Math.cos(player.a)*0.5,player.y-Math.sin(player.a)*0.5,0.05,false);
+    if(player.swim&&player.deep&&msp>0.5&&Math.random()<0.07)water(player.x-Math.cos(player.a)*0.5,player.y-Math.sin(player.a)*0.5,0.05,false);
   }
   const fireKey=(input.fire||k.Space)&&!(player.swim&&!player.inCar);
   if(fireKey&&player.fireCD<=0&&!player.breakIn){
@@ -1867,11 +1867,14 @@ function slopeGravity(c,dt){if(c.y<(W.RY0||1e9)-5&&!W.hillAt(c.x,c.y))return;con
   const sn=s/Math.sqrt(1+s*s),sl2=sl/Math.sqrt(1+sl*sl);if(Math.abs(sn)<0.3&&Math.abs(sl2)<0.3&&hypot(c.vx,c.vy)<1.2)return;   // the handbrake holds on gentle slopes
   let k=9.8*sn+(sn>0.62?(sn-0.62)*60:0);
   c.vx-=ca*k*dt+(-sa)*9.8*sl2*0.35*dt;c.vy-=sa*k*dt+ca*9.8*sl2*0.35*dt}
-// the ground falls away faster than gravity can pull the car down: it takes off (and comes down further on)
-function groundFollow(c,dt){if(c.z>0.01||c.t.plane||c.t.boat){c.gz0=undefined;return}const g=W.hillAt(c.x,c.y);if(c.gz0===undefined||dt<=0){c.gz0=g;c.gv=0;return}
+// the ground falls away faster than gravity can pull the car down: it takes off (and comes down further on).
+// The ground is sampled smoothed along the car (the terrain grid has small kinks), so a steady slope never makes it hop.
+function gSmooth(c){const sp=hypot(c.vx,c.vy)||1,ux=c.vx/sp,uy=c.vy/sp;return(W.hillAt(c.x,c.y)*2+W.hillAt(c.x+ux*1.6,c.y+uy*1.6)+W.hillAt(c.x-ux*1.6,c.y-uy*1.6))/4}
+function groundRate(c){const sp=hypot(c.vx,c.vy);if(sp<0.1)return 0;const ux=c.vx/sp,uy=c.vy/sp;return(W.hillAt(c.x+ux*1.5,c.y+uy*1.5)-W.hillAt(c.x-ux*1.5,c.y-uy*1.5))/3*sp}
+function groundFollow(c,dt){if(c.z>0.01||c.t.plane||c.t.boat){c.gz0=undefined;return}const g=gSmooth(c);if(c.gz0===undefined||dt<=0){c.gz0=g;c.gv=groundRate(c);return}
   const pred=c.gz0+(c.gv||0)*dt-10*dt*dt;
-  if(g<pred-0.025&&hypot(c.vx,c.vy)>2.5){c.air=true;c.z=pred-g;c.vz=(c.gv||0)-20*dt;c.airT=0;c.air0=null;c.gz0=undefined;return}
-  c.gv=(g-c.gz0)/dt;c.gz0=g}
+  if(g<pred-0.04&&hypot(c.vx,c.vy)>2.5){const ga=W.hillAt(c.x,c.y);c.air=true;c.z=Math.max(0.02,pred-g);c.vz=(c.gv||0)-20*dt;c.airT=0;c.air0=null;c.gz0=undefined;void ga;return}
+  c.gv=clamp((g-c.gz0)/dt,-60,60);c.gz0=g}
 function bailOut(c){if(player.inCar!==c)return;player.inCar=null;c.driver=null;player.x=c.x;player.y=c.y;player.lx=c.x;player.ly=c.y;player.vx=player.vy=0;player.swim=true;emit('carchange');emit('toast','Raus aus dem Wrack – schwimm ans Ufer!');sfx('splash',1,c.x,c.y)}
 function respawn(){clearPolice();const h=propById(G.home)||propById('lehel');
   if(W.RY0&&player.y>W.RY0+250&&h.y<W.RY0){const sp=W.reg&&W.reg.respawn||{x:1300,y:2880};placePlayer(sp.x,sp.y);G.state='play';emit('toast',G.deadKind==='busted'?'Auf Kaution frei – Polizeiinspektion Bad Wiessee':'Wieder fit – Krankenhaus am Tegernsee');save();return}
@@ -1887,7 +1890,7 @@ function update(dt){
     if(c.sink){c.sink+=dt;c.vx*=0.92;c.vy*=0.92;c.x+=c.vx*dt;c.y+=c.vy*dt;continue}
     if(c.t.boat){boatStep(c,dt);continue}
     if(c.t.plane){if(c.sink){c.sink+=dt;continue}planeStep(c,dt);if(c.fire>0&&!c.dead){c.fire-=dt;smoke(c.x,c.y,(c.z||0)+2,true);if(c.fire<=0)explodeCar(c)}continue}
-    if(c.air){c.vz-=20*dt;c.z+=c.vz*dt;c.airT+=dt;const g0=W.hillAt(c.x,c.y);moveCar(c,dt);c.z+=g0-W.hillAt(c.x,c.y);if(c.z<=0){landCar(c);c.gz0=W.hillAt(c.x,c.y);c.gv=0}continue}
+    if(c.air){c.vz-=20*dt;c.z+=c.vz*dt;c.airT+=dt;const g0=W.hillAt(c.x,c.y);moveCar(c,dt);c.z+=g0-W.hillAt(c.x,c.y);if(c.z<=0){landCar(c);c.gz0=gSmooth(c);c.gv=groundRate(c)}continue}
     if(c.alarm>0){c.alarm-=dt;c.alarmT=(c.alarmT||0)-dt;if(c.alarmT<=0){c.alarmT=0.45;sfx('alarm',0.9,c.x,c.y)}}
     if(c.burn>0&&!c.dead){c.burnT=(c.burnT||0)-dt;if(c.burnT<=0){c.burnT=0.06;fire(c.x+rand(-1,1),c.y+rand(-1,1),c.t.ht*0.8);if(Math.random()<0.5)smoke(c.x,c.y,c.t.ht,true,true)}}
     if(c.parked&&!c.driver&&Math.abs(c.vx)+Math.abs(c.vy)<0.05){c.vx=c.vy=0;continue}

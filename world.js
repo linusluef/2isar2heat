@@ -101,7 +101,9 @@ const RAIL_CTRL=[[1832,2410],[1700,2420],[1560,2428],[1420,2436],[1300,2446],[12
 for(let j=0;j*TC<90&&j<TH;j++){const f=smooth(j*TC/90);for(let i=0;i<TW;i++)terr[j*TW+i]*=f}
 // ground height (0 on the valley floor and everywhere in the north)
 function terrainAt(x,y){if(y<RY0)return 0;const fx=clamp(x/TC,0,TW-1.001),fy=clamp((y-RY0)/TC,0,TH-1.001),i=Math.floor(fx),j=Math.floor(fy),tx=fx-i,ty=fy-j,k=j*TW+i;
-  return(terr[k]*(1-tx)+terr[k+1]*tx)*(1-ty)+(terr[k+TW]*(1-tx)+terr[k+TW+1]*tx)*ty}
+  // the same two triangles per cell as the ground mesh that is drawn (diagonal from (i,j+1) to (i+1,j)), so wheels and feet sit exactly on what you see
+  const h00=terr[k],h10=terr[k+1],h01=terr[k+TW],h11=terr[k+TW+1];
+  return tx+ty<=1?h00+(h10-h00)*tx+(h01-h00)*ty:h11+(h01-h11)*(1-tx)+(h10-h11)*(1-ty)}
 // outside the map (the mountains seen beyond the edge): the same summits, rising further
 function terrainOut(x,y){if(y<RY0-50)return 0;const cx=clamp(x,0,MAP),cy=clamp(y,RY0,MAPH);const e=terrainAt(cx,cy),o=hypot(x-cx,y-cy);
   const far=(y<2560?hillH(x,y)+18*smooth((o-150)/600)*(0.6+vnoise(x/300,y/300)):mountH(x,y)*1.15+60*smooth((o-200)/900));return e+(Math.max(e,far)-e)*smooth(o/260)}
@@ -947,7 +949,9 @@ const reg=(()=>{const RG={towns:[],piers:[],boathouses:[],hides:[],stations:[],s
   for(const[x,y,n]of[[1036,2512,'Gmund'],[1300,2948,'Tegernsee'],[746,3018,'Bad Wiessee'],[1255,3550,'Rottach-Egern'],[1580,3780,'Kreuth']]){fillCircle(x,y,0.8,(i)=>{grid[i]=TY.SOLID});RG.maibaum.push({x,y,name:n});L({k:'maibaum',name:'Maibaum '+n,x,y});fillCircle(x,y,9,(i)=>{if(isOpen(grid[i]))grid[i]=TY.PLAZA});draw.zones.push({t:'plaza',pts:ellipse(x,y,9,9,20)})}
   // ---- piers into the lake ----
   const pier=(x,y,a,len,name)=>{const c=Math.cos(a),s2=Math.sin(a);const q=[[x-s2*1.6,y+c*1.6],[x+c*len-s2*1.6,y+s2*len+c*1.6],[x+c*len+s2*1.6,y+s2*len-c*1.6],[x+s2*1.6,y-c*1.6]];
-    fillPoly(q,(i)=>{grid[i]=TY.WALK});const P={x,y,a,len,name,end:{x:x+c*(len-2),y:y+s2*(len-2)},pts:q};RG.piers.push(P);return P};
+    fillPoly(q,(i)=>{grid[i]=TY.WALK});const ex=x+c*(len-0.5),ey=y+s2*(len-0.5);   // the wider landing at the end (the deck drawn there): walkable too
+    const q2=[[ex-c*2.25-s2*3,ey-s2*2.25+c*3],[ex+c*2.25-s2*3,ey+s2*2.25+c*3],[ex+c*2.25+s2*3,ey+s2*2.25-c*3],[ex-c*2.25+s2*3,ey-s2*2.25-c*3]];fillPoly(q2,(i)=>{grid[i]=TY.WALK});
+    const P={x,y,a,len,name,end:{x:x+c*(len-2),y:y+s2*(len-2)},pts:q,plat:q2};RG.piers.push(P);return P};
   pier(1020,2566,Math.PI/2+0.3,26,'Gmund');pier(1196,2972,Math.PI,30,'Tegernsee');pier(800,3005,0,30,'Bad Wiessee');pier(1130,3487,-Math.PI/2,26,'Rottach-Egern');pier(852,3290,0.05,24,'Abwinkl');
   // ---- houses: their own layout per town, along the streets with front gardens, never on top of anything ----
   const TOWNS=[{name:'Gmund',x:1030,y:2530,rc:60,r:175},{name:'Tegernsee',x:1280,y:2940,rc:75,r:215},{name:'Bad Wiessee',x:745,y:3020,rc:65,r:250},{name:'Rottach-Egern',x:1255,y:3480,rc:70,r:215},{name:'Kreuth',x:1570,y:3800,rc:40,r:95}];
@@ -1119,6 +1123,7 @@ for(const e of edges)if(roads[e.road].reg&&(nodes[e.a].edges.length===1||nodes[e
 // the road round the lake has the right of way at every junction in the valley
 for(const e of edges)if(['B318','Tegernseer Straße','Hauptstraße','Seestraße Süd','Nördliche Hauptstraße','Wiesseer Straße','Seestraße','Ringseestraße'].includes(roads[e.road].name)&&roads[e.road].reg)e.prio=true;   // valley side streets that end: traffic keeps out
 function platAt(x,y){if(y<RY0){if(rail&&x>=210&&x<=312&&y>=630&&y<=666)for(const r of rail.platforms)if(x>=r[0]&&x<=r[2]&&y>=r[1]&&y<=r[3])return 0.4;return 0}
+  for(const P of reg.piers){if(Math.abs(x-P.x)>P.len+8||Math.abs(y-P.y)>P.len+8)continue;const c=Math.cos(P.a),s=Math.sin(P.a),u=(x-P.x)*c+(y-P.y)*s,v=-(x-P.x)*s+(y-P.y)*c;if((u>=-0.3&&u<=P.len+0.2&&Math.abs(v)<=1.65)||(u>=P.len-2.9&&u<=P.len+1.9&&Math.abs(v)<=3.05))return 0.53}   // on the planks of a pier
   for(const st of reg.stations){const P=st.pts;if(Math.abs(x-P[0][0])>120||Math.abs(y-P[0][1])>120)continue;for(let i=0;i+1<P.length;i++){const a=P[i],b=P[i+1],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy||1,t=clamp(((x-a[0])*dx+(y-a[1])*dy)/L2,0,1);if(hypot(a[0]+dx*t-x,a[1]+dy*t-y)<1.65)return 0.4}}return 0}
 const PCS=8,PGW=Math.ceil(MAP/PCS),PGH=Math.ceil(MAPH/PCS),pgrid=new Array(PGW*PGH);
 props.forEach((p,i)=>{p.i=i;const k=Math.floor(p.y/PCS)*PGW+Math.floor(p.x/PCS);(pgrid[k]||(pgrid[k]=[])).push(p)});
